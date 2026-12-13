@@ -112,6 +112,7 @@ local DEFAULTS = {
 	mailEnabled = true, -- the mail list as a whole (the power button in the settings menu)
 	mailOpen = true, -- open the mail list at the mailbox when there is something to mail
 	minimapHide = false,
+	takeOver = true, -- turn off other addons' mail helpers that sit where the list opens (Others.lua)
 	outleveledThreshold = 10,
 	auction = true,
 }
@@ -149,17 +150,26 @@ function ns.FromBagsNasty(bn)
 	return out
 end
 
--- True when a saved mail table holds nothing the player set (no bank alt, ticks, routes...).
-local function MailEmpty(mail)
-	if type(mail) ~= "table" then
+-- True when a saved value holds nothing: nil, or a table of nothing but such tables.
+local function Hollow(value)
+	if value == nil then
 		return true
+	elseif type(value) ~= "table" then
+		return false
 	end
-	for _, value in pairs(mail) do
-		if type(value) ~= "table" or next(value) ~= nil then
+	for _, inner in pairs(value) do
+		if not Hollow(inner) then
 			return false
 		end
 	end
 	return true
+end
+
+-- True when a saved mail table holds nothing the player set (no bank alt, ticks, routes...).
+-- The empty tables the mail list makes for itself on a mailbox visit (this character's keep
+-- numbers, this realm's routes) do not count.
+local function MailEmpty(mail)
+	return type(mail) ~= "table" or Hollow(mail)
 end
 
 -- Brings over what BagsNasty's mail list saved, once, and only while GetSent itself has nothing
@@ -398,7 +408,7 @@ end
 
 ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
-	for _, module in ipairs({ ns.Settings, ns.MailBox, ns.MailPanel }) do
+	for _, module in ipairs({ ns.Settings, ns.MailBox, ns.Others, ns.MailPanel }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
 			ns.Fault("setup: " .. tostring(err))

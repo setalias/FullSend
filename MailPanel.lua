@@ -402,7 +402,13 @@ end
 function Panel.NoteText(plan)
 	local run = ns.MailBox.Job()
 	if run then
+		if run.confirming then
+			return L["Confirm the letter in the game's own window."]
+		end
 		return (L["Letter %d of %d to %s..."]):format(math.min(run.at + 1, run.letters), run.letters, Shown(run.to))
+	end
+	if ns.Others.note then
+		return ns.Others.note -- another addon's mail helper was just turned off: said once
 	end
 	local last = ns.MailBox.last
 	local stacks, letters = plan.allStacks or plan.stacks, plan.allLetters or plan.letters
@@ -473,7 +479,7 @@ function Panel.SendClick()
 		return
 	end
 	state.armed = nil
-	-- The picked recipient first, then every routed character in turn (Panel.RunNext).
+	-- Every routed character in turn, the picked recipient last (Panel.RunNext).
 	state.queue = runs
 	Panel.RunNext(true)
 	Panel.Refresh()
@@ -1007,6 +1013,7 @@ local function BuildFrame()
 
 	frame:SetScript("OnHide", function()
 		state.armed, state.openedByMail = nil, nil
+		ns.Others.note = nil
 	end)
 	frame:SetScript("OnSizeChanged", function()
 		Panel.Refresh()
@@ -1051,7 +1058,8 @@ function Panel.Show()
 			local mailbox = _G.MailFrame
 			frame:ClearAllPoints()
 			if mailbox and mailbox.IsShown and mailbox:IsShown() then
-				frame:SetPoint("TOPLEFT", mailbox, "TOPRIGHT", 12, 0)
+				-- Past what another addon still shows beside the mail window (Others.lua).
+				frame:SetPoint("TOPLEFT", mailbox, "TOPRIGHT", 12 + ns.Others.Room(), 0)
 			else
 				frame:SetPoint("CENTER")
 			end

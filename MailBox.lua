@@ -210,15 +210,18 @@ end
 -- ----------------------------------------------------------------- the run
 
 local job -- the run in progress: { to, letters, at, sent, postage, waiting, pending, token, onChange }
+local letterToken = 0 -- counts every letter of every run, so one letter's timeout never ends another's
 
 -- The run in progress, or nil: { to, letters = n, at = letters done, sent = stacks sent,
--- postage, waiting (a letter is on its way), pending (the next letter wants a click) }.
+-- postage, waiting (a letter is on its way), pending (the next letter wants a click),
+-- confirming (the game's own window asks the player to confirm the letter) }.
 function Box.Job()
 	if not job then
 		return nil
 	end
 	return { to = job.to, letters = math.max(#job.letters, 1), at = job.at, sent = job.sent, postage = job.postage,
-		waiting = job.waiting == true, pending = job.pending == true, stopping = job.stop ~= nil }
+		waiting = job.waiting == true, pending = job.pending == true, stopping = job.stop ~= nil,
+		confirming = job.confirming == true }
 end
 
 -- Tells the panel something changed.
@@ -259,7 +262,7 @@ function Box.Stop(why)
 		return
 	end
 	why = why or L["Stopped."]
-	if job.waiting and Box.open then
+	if job.waiting and Box.open and not job.confirming then
 		job.stop = why -- the letter on its way still counts: end when the game confirms it
 		Changed()
 	else
@@ -328,7 +331,8 @@ local function SendNext()
 	Ask(Global("SetSendMailMoney"), gold)
 	Ask(Global("SetSendMailCOD"), 0)
 	job.waiting, job.count, job.price = true, attached, price
-	job.token = (job.token or 0) + 1
+	letterToken = letterToken + 1
+	job.token = letterToken
 	local token, since = job.token, ns.Now()
 	Changed()
 	local ok = pcall(Global("SendMail"), job.to, #items > 0 and ns.Mail.Subject(items) or L["Gold"], "")
@@ -337,7 +341,8 @@ local function SendNext()
 		return End(L["The game refused the letter."])
 	end
 	C_Timer.After(WAIT, function()
-		if job and job.waiting and job.token == token and ns.Now() - since >= WAIT - 1 then
+		-- Not while the game asks the player to confirm the letter: that takes as long as it takes.
+		if job and job.waiting and not job.confirming and job.token == token and ns.Now() - since >= WAIT - 1 then
 			End(L["The mailbox did not answer."])
 		end
 	end)
@@ -377,7 +382,7 @@ local function OnSuccess()
 	if not job or not job.waiting then
 		return
 	end
-	job.waiting = nil
+	job.waiting, job.confirming = nil, nil
 	job.at = job.at + 1
 	job.sent = job.sent + (job.count or 0)
 	job.postage = job.postage + (job.price or 0)
@@ -399,9 +404,27 @@ end
 -- says which. The attachments go back to the bags.
 local function OnFailed()
 	if job and job.waiting then
-		job.waiting = nil
+		job.waiting, job.confirming = nil, nil
 		ClearLetter()
 		End(L["The game refused the letter. Its red message says why."])
+	end
+end
+
+-- The game asks the player to confirm the letter in a window of its own (gold, or a name it does
+-- not know): the run waits for the answer instead of timing out.
+local function OnConfirmAsked()
+	if job and job.waiting then
+		job.confirming = true
+		Changed()
+	end
+end
+
+-- The player said no in that window: the attachments go back to the bags and the run ends.
+local function OnConfirmCancelled()
+	if job and job.waiting and job.confirming then
+		job.waiting, job.confirming = nil, nil
+		ClearLetter()
+		End(L["You cancelled the letter."])
 	end
 end
 
@@ -412,7 +435,8 @@ local function OnBlocked(_, addon)
 		return
 	end
 	ns.Mail.DB().manual = true
-	job.waiting = nil
+	job.waiting, job.confirming = nil, nil
+	job.goldDone = nil -- the letter did not go: its gold rides with the retry
 	ClearLetter()
 	job.pending = true
 	Changed()
@@ -435,6 +459,8 @@ function Box.Setup()
 	end)
 	ns.On("MAIL_SEND_SUCCESS", OnSuccess)
 	ns.On("MAIL_FAILED", OnFailed)
+	ns.On("SECURE_TRANSFER_CONFIRM_SEND_MAIL", OnConfirmAsked)
+	ns.On("SECURE_TRANSFER_CANCEL", OnConfirmCancelled)
 	ns.On("ADDON_ACTION_BLOCKED", OnBlocked)
 	ns.On("ADDON_ACTION_FORBIDDEN", OnBlocked)
 	ns.On("GUILD_ROSTER_UPDATE", function()

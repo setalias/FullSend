@@ -40,5 +40,6 @@ Libs\BagsNastyEngine\Assess.lua
 Libs\BagsNastyEngine\Marks.lua
 Mail.lua
 MailBox.lua
+Others.lua
 MailPanel.lua
 Settings.lua

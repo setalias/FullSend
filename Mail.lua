@@ -100,6 +100,31 @@ function Mail.CategoryOf(facts, auction)
 	return "MISC"
 end
 
+-- How many of an item (by name) the quests in the log ask for in all. Two quests that both want
+-- Linen Cloth need both amounts, so both are counted. 0 when no quest names it.
+function Mail.QuestNeed(name, snapshot)
+	local log = snapshot and snapshot.questLog
+	if type(name) ~= "string" or type(log) ~= "table" then
+		return 0
+	end
+	local lower, total = name:lower(), 0
+	for _, quest in ipairs(type(log.quests) == "table" and log.quests or {}) do
+		for _, o in ipairs(type(quest.objectives) == "table" and quest.objectives or {}) do
+			if type(o.itemName) == "string" and o.itemName:lower() == lower and type(o.need) == "number" and o.need > 0 then
+				total = total + o.need
+			end
+		end
+	end
+	if total == 0 then
+		-- A scan that lists the items but not the quests: the one entry kept by name.
+		local wanted = type(log.objectiveItems) == "table" and log.objectiveItems[lower]
+		if type(wanted) == "table" and type(wanted.need) == "number" and wanted.need > 0 then
+			total = wanted.need
+		end
+	end
+	return total
+end
+
 -- How many of an item stay home, by BagsNasty's verdict: 0 (all may go), a number (a quest in
 -- the log still asks for that many), or math.huge (BagsNasty would keep all of it: Mail.Plan
 -- then lists it under KEPT, or JUNK for Trash). kind: the item's category.
@@ -117,10 +142,9 @@ function Mail.HeldBack(result, name, snapshot, kind)
 		return 0 -- "learn it" is no reason to hold a recipe the player ticked to send
 	end
 	-- Keep or Use because a quest in the log asks for it: that many stay, the rest may go.
-	local wanted = name and snapshot and snapshot.questLog and snapshot.questLog.objectiveItems
-		and snapshot.questLog.objectiveItems[name:lower()]
-	if wanted and type(wanted.need) == "number" and wanted.need > 0 then
-		return wanted.need
+	local need = Mail.QuestNeed(name, snapshot)
+	if need > 0 then
+		return need
 	end
 	return math.huge -- Keep, Use, Maybe, Trash
 end

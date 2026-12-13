@@ -700,6 +700,224 @@ test("mail: no money for postage stops before sending; the Send Mail tab opens t
 	eq(ns.MailPanel.IsShown(), true, "/gs mail opens it anyway")
 end)
 
+test("mail: two quests that want one item keep both amounts home", function()
+	local state = MailWorld()
+	state.questieData.quests[2002] = { name = "More Flowers", questLevel = 49, objectives = { nil, nil, { { 2447 } } } }
+	state.quests[2] = { questID = 2002, title = "More Flowers", level = 49, objectives = {
+		{ text = "0/8 Peacebloom", type = "item", finished = false },
+	} }
+	local ns = Mock.Login(state)
+	eq(ns.Mail.QuestNeed("Peacebloom", ns.snapshot), 18, "ten for one quest, eight for the other")
+	eq(ns.Mail.QuestNeed("Copper Ore", ns.snapshot), 0)
+	local plan = ns.Mail.Plan(ns.snapshot, { HERB = true }, {})
+	local sent = 0
+	for _, slot in ipairs(plan.slots) do
+		sent = sent + slot.count
+	end
+	eq(sent, 7, "25 in the bags, 18 stay for the two quests")
+	-- A scan that only lists the items by name still counts.
+	eq(ns.Mail.QuestNeed("Peacebloom", { questLog = { objectiveItems = { peacebloom = { need = 4 } } } }), 4)
+	eq(ns.Mail.QuestNeed(nil, ns.snapshot), 0)
+end)
+
+test("mail: the game's own confirm window is waited for; No ends the run; a late timeout ends nothing", function()
+	local state = MailWorld()
+	state.friends = { { name = "Amy", level = 30, connected = true } }
+	local ns = Mock.Login(state)
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.state.tab = "friends"
+	P.PickRecipient("Amy")
+	P.SendClick()
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 1)
+	Mock.Fire("SECURE_TRANSFER_CONFIRM_SEND_MAIL")
+	eq(ns.MailBox.Job().confirming, true)
+	has(P.NoteText(P.Plan()), "Confirm the letter")
+	Mock.state.now = 500 -- the player takes their time: the run is still there
+	Mock.RunTimers()
+	ok(ns.MailBox.Job(), "no timeout while the game asks")
+	Mock.Fire("SECURE_TRANSFER_CANCEL")
+	eq(ns.MailBox.Job(), nil, "No ends the run")
+	ok(logHas(ns, "You cancelled the letter."))
+	eq(#Mock.state.mail.attached, 0, "the attachments went back")
+	-- Yes: the run goes on as after any letter.
+	Mock.Put(Mock.state, 0, 3, 2770, 20, ORE)
+	ns.ScanNow("test")
+	P.SendClick()
+	P.SendClick()
+	Mock.Fire("SECURE_TRANSFER_CONFIRM_SEND_MAIL")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(ns.MailBox.Job(), nil)
+	ok(logHas(ns, "Mailed "), "the confirmed letter counts: " .. table.concat(ns.db.log or {}, " / "))
+	-- A cancel with no run, or outside the confirm window, does nothing.
+	Mock.Fire("SECURE_TRANSFER_CANCEL")
+	Mock.Fire("SECURE_TRANSFER_CONFIRM_SEND_MAIL")
+	eq(ns.MailBox.Job(), nil)
+end)
+
+test("mail: the timeout of one run's letter never ends the next run", function()
+	local state = MailWorld()
+	local ns = Mock.Login(state)
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
+	Mock.Fire("MAIL_SHOW")
+	local function Ore()
+		return ns.Mail.Plan(ns.snapshot, { ORE = true }, {}).slots
+	end
+	eq(ns.MailBox.Start("Banker", Ore()), true)
+	eq(#Mock.state.mail.sent, 1)
+	Mock.Fire("MAIL_SEND_SUCCESS") -- run one is over; its 15 second timer is still pending
+	eq(ns.MailBox.Job(), nil)
+	Mock.Put(Mock.state, 0, 3, 2770, 20, ORE)
+	ns.ScanNow("test")
+	Mock.state.now = 300
+	eq(ns.MailBox.Start("Banker", Ore()), true)
+	ok(ns.MailBox.Job().waiting, "run two's first letter is on its way")
+	Mock.state.now = 310 -- run one's timer fires now; run two's letter is 10 seconds old
+	Mock.RunTimers()
+	ok(ns.MailBox.Job(), "run two goes on")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	eq(ns.MailBox.Job(), nil)
+	ok(not logHas(ns, "did not answer"), "no false timeout")
+end)
+
+test("mail gold: a letter the client blocked takes its gold along on the click that sends it", function()
+	local state = MailWorld()
+	state.money = 1000000
+	local ns = Mock.Login(state)
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.PickRecipient("Banker", "alts")
+	P.SetGold(40)
+	P.ToggleCategory("ORE")
+	Mock.state.mail.blocked = true
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 0, "blocked")
+	eq(ns.MailBox.Job().pending, true)
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 1)
+	ok(Mock.state.mail.sent[1].money > 500000, "the gold went with the letter that did go")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(ns.MailBox.Job(), nil)
+end)
+
+-- Another addon's mail helper, as GetSent sees it: EllesmereUI's saved switch and panel,
+-- NaowhForever's settings store.
+local function WithHelpers(state)
+	state.loadedAddons = state.loadedAddons or {}
+	state.loadedAddons.EllesmereUIBlizzardSkin = true
+	local hidden = { n = 0 }
+	_G.EllesmereUIDB = { mailAltList = true }
+	_G.EllesmereUIMailAltList = { Hide = function()
+		hidden.n = hidden.n + 1
+	end, GetWidth = function()
+		return 200
+	end }
+	local values = { enabled = true, mailAlts = true, mailQuickAttach = false, mailGroups = true, mailMarker = true }
+	_G.NaowhForever = { QoLSettings = { Get = function(key)
+		return values[key]
+	end, Set = function(key, value)
+		values[key] = value
+	end } }
+	return values, hidden
+end
+
+local function NoHelpers()
+	_G.EllesmereUIDB, _G.EllesmereUIMailAltList, _G.NaowhForever = nil, nil, nil
+end
+
+test("other addons' mail helpers make way once, and come back from the setting", function()
+	local state = MailWorld()
+	local naowh, hidden = WithHelpers(state)
+	local ns = Mock.Login(state)
+	local O = ns.Others
+	eq(#O.Present(), 2, "both are seen")
+	eq(O.Room(), 214, "before the first mailbox visit: the list would open past the Alt List")
+	Mock.Fire("MAIL_SHOW")
+	eq(_G.EllesmereUIDB.mailAltList, false, "EllesmereUI's Alt List is off")
+	eq(hidden.n, 1, "and hidden if it was up")
+	eq(naowh.mailAlts, false)
+	eq(naowh.mailGroups, false)
+	eq(naowh.mailMarker, true, "the new mail marker is not a helper in the way")
+	eq(#ns.db.others.NaowhForever.keys, 2, "only what was on is remembered")
+	eq(O.Room(), 0, "nothing in the way now")
+	ok(logHas(ns, "Turned off EllesmereUI's Alt List"), "logged")
+	ok(not chatHas("Turned off"), "nothing in chat")
+	ns.MailPanel.Show()
+	has(ns.MailPanel.NoteText(ns.MailPanel.Plan()), "is off now", "said once in the list")
+	ns.MailPanel.Hide()
+	ns.MailPanel.Show()
+	hasnt(ns.MailPanel.NoteText(ns.MailPanel.Plan()), "is off now", "only once")
+	-- The player turns one back on in its own addon: it stays on, and the list opens beside it.
+	_G.EllesmereUIDB.mailAltList = true
+	Mock.Fire("MAIL_CLOSED")
+	Mock.Fire("MAIL_SHOW")
+	eq(_G.EllesmereUIDB.mailAltList, true, "done once, not every visit")
+	eq(O.Room(), 214)
+	-- Unticking GetSent's setting brings back exactly what it switched.
+	naowh.mailQuickAttach = false
+	ns.db.takeOver = false
+	O.Apply()
+	eq(naowh.mailAlts, true)
+	eq(naowh.mailGroups, true)
+	eq(naowh.mailQuickAttach, false, "what was off stays off")
+	eq(ns.db.others.NaowhForever, nil)
+	Mock.Fire("MAIL_CLOSED")
+	Mock.Fire("MAIL_SHOW")
+	eq(naowh.mailAlts, true, "setting off: left alone")
+	eq(O.Room(), 214)
+	-- Ticking it again makes them make way again.
+	ns.db.takeOver = true
+	O.Apply()
+	eq(naowh.mailAlts, false)
+	eq(_G.EllesmereUIDB.mailAltList, false)
+	-- GetSent's power button off: they come back.
+	ns.db.mailEnabled = false
+	O.Apply()
+	eq(naowh.mailAlts, true)
+	eq(_G.EllesmereUIDB.mailAltList, true)
+	NoHelpers()
+end)
+
+test("other addons' mail helpers: none installed, off already, or one that will not switch", function()
+	NoHelpers()
+	local ns = Mock.Login(MailWorld())
+	eq(#ns.Others.Present(), 0)
+	eq(ns.Others.Room(), 0)
+	Mock.Fire("MAIL_SHOW")
+	eq(next(ns.db.others or {}), nil, "nothing to remember")
+	ns.Settings.Open("mail")
+	ok(ns.Settings.pages.mail, "the Mail list page builds without the row")
+	-- Installed but off: nothing is touched, nothing comes back later.
+	local state = MailWorld()
+	local naowh = WithHelpers(state)
+	_G.EllesmereUIDB.mailAltList = false
+	naowh.enabled = false
+	local ns2 = Mock.Login(state)
+	Mock.Fire("MAIL_SHOW")
+	eq(next(ns2.db.others or {}), nil)
+	ns2.db.takeOver = false
+	ns2.Others.Apply()
+	eq(_G.EllesmereUIDB.mailAltList, false, "was off before GetSent: stays off")
+	ns2.Settings.Open("mail")
+	ok(ns2.Settings.pages.mail, "the page builds with the row")
+	-- A settings store that ignores the switch: not recorded, and the list opens beside it.
+	local state3 = MailWorld()
+	WithHelpers(state3)
+	_G.EllesmereUIDB = nil
+	_G.NaowhForever.QoLSettings.Set = function() end
+	local ns3 = Mock.Login(state3)
+	Mock.Fire("MAIL_SHOW")
+	eq((ns3.db.others or {}).NaowhForever, nil)
+	eq(ns3.Others.Room(), 72)
+	NoHelpers()
+end)
+
 -- ---------------------------------------------------------------- GetSent's own
 
 test("first run: BagsNasty's saved mail list comes over; a second run leaves GetSent's alone", function()
@@ -730,7 +948,9 @@ end)
 test("BagsNasty was off on GetSent's first run: its mail list still comes over on a later login", function()
 	-- First run without BagsNasty: GetSent saved only empty tables and defaults.
 	local state = MailWorld()
-	state.savedDB = { version = 1, mailOpen = true, mail = { bank = {}, sets = {}, folded = {} } }
+	-- A mailbox visit made empty tables of its own (this character's keep numbers, routes).
+	state.savedDB = { version = 1, mailOpen = true, mail = { bank = {}, sets = {}, folded = {},
+		keep = { ["Thrallson-Testrealm"] = {} }, routes = { ["Testrealm-Horde"] = {} } } }
 	state.bnDB = { version = 1, mail = { bank = { ["Testrealm-Horde"] = "Banker" } },
 		chars = { ["Banker-Testrealm"] = { who = { faction = "Horde", level = 5 } } } }
 	local ns = Mock.Login(state)
