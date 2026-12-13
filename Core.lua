@@ -37,7 +37,7 @@ ns.Now = Kit.Now
 
 -- Where the addon's textures live.
 ns.MEDIA = "Interface\\AddOns\\GetSent\\media\\"
--- The family's lettered badge (GS) where the kit has one, else the addon's own art.
+-- The addon's painted icon where the kit has one, else the addon's own art.
 ns.ICON = (Kit.BadgeIcon and Kit.BadgeIcon("GetSent")) or (ns.MEDIA .. "icon")
 
 -- "|cffrrggbb" for a color given as { r, g, b } (0 to 1).

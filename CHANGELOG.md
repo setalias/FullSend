@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Icon repainted: bigger, bolder gold letters over Alliance blue and Horde red, so it is easier to spot among your minimap buttons.
+- New icon: painted art (a flying letter) replaces the lettered badge on the minimap button, in the AddOns list and in the settings menu.
 
 ## 1.0.0
 
