@@ -5,7 +5,7 @@
 -- Sending: one letter at a time. A letter's stacks are attached, the postage is checked, the
 -- letter is sent, and the next one waits for the game to confirm (MAIL_SEND_SUCCESS). A refused
 -- letter, a closed mailbox, combat, an empty purse or a silent server stops the run and says why
--- (in the panel and in /bn log, never in chat). If this client refuses a letter that no click
+-- (in the panel and in /gs log, never in chat). If this client refuses a letter that no click
 -- started, GetSent remembers that and asks for one click per letter from then on.
 
 local _, ns = ...
@@ -319,7 +319,9 @@ local function SendNext()
 			gold = 0
 		end
 	end
-	if attached == 0 and gold == 0 then
+	-- A letter with nothing but coins is only worth its postage from one gold up (the Gold line
+	-- counts whole gold too); smaller change waits for the next letter with items.
+	if attached == 0 and gold < 10000 then
 		return End()
 	end
 	job.gold = gold
