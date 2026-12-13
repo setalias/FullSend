@@ -5,8 +5,8 @@
 -- Sending: one letter at a time. A letter's stacks are attached, the postage is checked, the
 -- letter is sent, and the next one waits for the game to confirm (MAIL_SEND_SUCCESS). A refused
 -- letter, a closed mailbox, combat, an empty purse or a silent server stops the run and says why
--- (in the panel and in /si log, never in chat). If this client refuses a letter that no click
--- started, SendIt remembers that and asks for one click per letter from then on.
+-- (in the panel and in /fs log, never in chat). If this client refuses a letter that no click
+-- started, FullSend remembers that and asks for one click per letter from then on.
 
 local _, ns = ...
 local L = ns.L
@@ -79,7 +79,7 @@ function Box.Alts()
 end
 
 -- One game account of a Battle.net friend: added to out when it is a character in this game on
--- your side. tally counts why the others were left out (for /si log, no names).
+-- your side. tally counts why the others were left out (for /fs log, no names).
 local function BattleNetCharacter(out, me, game, tally)
 	if type(game) ~= "table" or ns.IsSecret(game) or ns.Known(game.isOnline) ~= true then
 		return
@@ -171,7 +171,7 @@ function Box.Friends()
 		end
 		return a.name < b.name
 	end)
-	-- What the game answered, once per change, for /si log (numbers only).
+	-- What the game answered, once per change, for /fs log (numbers only).
 	local line = ("Friends: %d on the friends list; Battle.net %d friends, %d game accounts online, %d here, "
 		.. "%d other game, %d other side, %d unnamed; %d listed"):format(tally.friends, tally.battleNet, tally.online,
 		tally.here, tally.otherGame, tally.otherSide, tally.noName, #list)
@@ -493,7 +493,7 @@ local function OnConfirmCancelled()
 	end
 end
 
--- The client blocked something SendIt did without a click while a letter was being written:
+-- The client blocked something FullSend did without a click while a letter was being written:
 -- from now on every letter waits for its own click.
 local function OnBlocked(_, addon)
 	if addon ~= ADDON or not job then

@@ -1,4 +1,4 @@
--- SendIt test suite. Run from the repository root:  lua5.1 tests/run.lua
+-- FullSend test suite. Run from the repository root:  lua5.1 tests/run.lua
 -- Exits non-zero when any test fails.
 
 package.path = "./tests/?.lua;" .. package.path
@@ -50,7 +50,7 @@ local function chatHas(part)
 	return false
 end
 
--- True when a line of the SendIt log (/si log) contains part.
+-- True when a line of the FullSend log (/fs log) contains part.
 local function logHas(ns, part)
 	for _, line in ipairs(ns.db.log or {}) do
 		if line:find(part, 1, true) then
@@ -449,7 +449,7 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	Mock.Put(state, 0, 4, 2772, 20, { name = "Iron Ore", quality = 1, sellPrice = 50, classID = 7, subclassID = 7 })
 	local ns = Mock.Boot(state)
 	-- Saved by an older version: keys without the surname, a star and ticks on the first name.
-	_G.SendItDB = { version = 1, chars = {
+	_G.FullSendDB = { version = 1, chars = {
 		["Rated-?"] = { specNames = { "resto" } },
 		["Broke-?"] = { who = { faction = "Horde", classFile = "ROGUE", level = 1 } },
 		["Casual-Trollin"] = { who = { faction = "Horde" } },
@@ -697,7 +697,7 @@ test("mail: no money for postage stops before sending; the Send Mail tab opens t
 	ns.MailPanel.OnSendTab(true)
 	eq(ns.MailPanel.IsShown(), false, "setting off: stays closed")
 	ns.COMMANDS.mail()
-	eq(ns.MailPanel.IsShown(), true, "/si mail opens it anyway")
+	eq(ns.MailPanel.IsShown(), true, "/fs mail opens it anyway")
 end)
 
 test("mail: two quests that want one item keep both amounts home", function()
@@ -806,7 +806,7 @@ test("mail gold: a letter the client blocked takes its gold along on the click t
 	eq(ns.MailBox.Job(), nil)
 end)
 
--- Another addon's mail helper, as SendIt sees it: EllesmereUI's saved switch and panel,
+-- Another addon's mail helper, as FullSend sees it: EllesmereUI's saved switch and panel,
 -- NaowhForever's settings store.
 local function WithHelpers(state)
 	state.loadedAddons = state.loadedAddons or {}
@@ -859,7 +859,7 @@ test("other addons' mail helpers make way once, and come back from the setting",
 	Mock.Fire("MAIL_SHOW")
 	eq(_G.EllesmereUIDB.mailAltList, true, "done once, not every visit")
 	eq(O.Room(), 214)
-	-- Unticking SendIt's setting brings back exactly what it switched.
+	-- Unticking FullSend's setting brings back exactly what it switched.
 	naowh.mailQuickAttach = false
 	ns.db.takeOver = false
 	O.Apply()
@@ -876,7 +876,7 @@ test("other addons' mail helpers make way once, and come back from the setting",
 	O.Apply()
 	eq(naowh.mailAlts, false)
 	eq(_G.EllesmereUIDB.mailAltList, false)
-	-- SendIt's power button off: they come back.
+	-- FullSend's power button off: they come back.
 	ns.db.mailEnabled = false
 	O.Apply()
 	eq(naowh.mailAlts, true)
@@ -903,7 +903,7 @@ test("other addons' mail helpers: none installed, off already, or one that will 
 	eq(next(ns2.db.others or {}), nil)
 	ns2.db.takeOver = false
 	ns2.Others.Apply()
-	eq(_G.EllesmereUIDB.mailAltList, false, "was off before SendIt: stays off")
+	eq(_G.EllesmereUIDB.mailAltList, false, "was off before FullSend: stays off")
 	ns2.Settings.Open("mail")
 	ok(ns2.Settings.pages.mail, "the page builds with the row")
 	-- A settings store that ignores the switch: not recorded, and the list opens beside it.
@@ -918,9 +918,9 @@ test("other addons' mail helpers: none installed, off already, or one that will 
 	NoHelpers()
 end)
 
--- ---------------------------------------------------------------- SendIt's own
+-- ---------------------------------------------------------------- FullSend's own
 
-test("first run: BagsNasty's saved mail list comes over; a second run leaves SendIt's alone", function()
+test("first run: BagsNasty's saved mail list comes over; a second run leaves FullSend's alone", function()
 	local state = MailWorld()
 	state.bnDB = { version = 1, debug = true, mailOpen = false, mailPoint = { "CENTER", 10, 20 },
 		chars = { ["Banker-Testrealm"] = { who = { faction = "Horde", level = 5 }, bank = { 1, 2 } },
@@ -936,7 +936,7 @@ test("first run: BagsNasty's saved mail list comes over; a second run leaves Sen
 	eq(ns.db.chars["Nobody-Testrealm"], nil)
 	eq(ns.db.debug, nil)
 	ok(ns.db.mail ~= state.bnDB.mail, "a copy: BagsNasty's own table is untouched")
-	-- Later: SendIt has its own saved table and BagsNasty's is not read again.
+	-- Later: FullSend has its own saved table and BagsNasty's is not read again.
 	local state2 = MailWorld()
 	state2.savedDB = { version = 1, mail = { bank = { ["Testrealm-Horde"] = "Other" } } }
 	state2.bnDB = state.bnDB
@@ -945,8 +945,8 @@ test("first run: BagsNasty's saved mail list comes over; a second run leaves Sen
 	eq(ns2.db.importedFromBagsNasty, nil)
 end)
 
-test("BagsNasty was off on SendIt's first run: its mail list still comes over on a later login", function()
-	-- First run without BagsNasty: SendIt saved only empty tables and defaults.
+test("BagsNasty was off on FullSend's first run: its mail list still comes over on a later login", function()
+	-- First run without BagsNasty: FullSend saved only empty tables and defaults.
 	local state = MailWorld()
 	-- A mailbox visit made empty tables of its own (this character's keep numbers, routes).
 	state.savedDB = { version = 1, mailOpen = true, mail = { bank = {}, sets = {}, folded = {},
@@ -957,7 +957,7 @@ test("BagsNasty was off on SendIt's first run: its mail list still comes over on
 	eq(ns.db.importedFromBagsNasty, true)
 	eq(ns.db.mail.bank["Testrealm-Horde"], "Banker")
 	eq(ns.db.chars["Banker-Testrealm"].who.level, 5)
-	-- Once the player ticked something in SendIt, BagsNasty's table is never read.
+	-- Once the player ticked something in FullSend, BagsNasty's table is never read.
 	local state2 = MailWorld()
 	state2.savedDB = { version = 1, mail = { bank = {}, sets = { ["Friend-Testrealm"] = { HERB = true } } } }
 	state2.bnDB = state.bnDB
@@ -966,35 +966,35 @@ test("BagsNasty was off on SendIt's first run: its mail list still comes over on
 	eq(ns2.db.importedFromBagsNasty, nil)
 end)
 
-test("commands: /si opens settings, /si mail the list; the power button turns the list off", function()
+test("commands: /fs opens settings, /fs mail the list; the power button turns the list off", function()
 	local ns = Mock.Login(MailWorld())
-	SlashCmdList.SENDIT("")
-	eq(ns.Settings.IsShown(), true, "/si opens settings")
+	SlashCmdList.FULLSEND("")
+	eq(ns.Settings.IsShown(), true, "/fs opens settings")
 	ok(ns.Settings.pages.mail, "the Mail list page")
 	ns.Settings.Open("help")
 	ok(ns.Settings.pages.help, "the Commands page")
-	SlashCmdList.SENDIT("")
+	SlashCmdList.FULLSEND("")
 	eq(ns.Settings.IsShown(), false, "and closes them")
-	SlashCmdList.SENDIT("mail")
-	eq(ns.MailPanel.IsShown(), true, "/si mail opens the list")
-	SlashCmdList.SENDIT("mail")
+	SlashCmdList.FULLSEND("mail")
+	eq(ns.MailPanel.IsShown(), true, "/fs mail opens the list")
+	SlashCmdList.FULLSEND("mail")
 	eq(ns.MailPanel.IsShown(), false)
 	ns.db.mailEnabled = false
-	SlashCmdList.SENDIT("mail")
+	SlashCmdList.FULLSEND("mail")
 	eq(ns.MailPanel.IsShown(), false, "off: stays closed")
-	ok(chatHas("SendIt is off"), "and says why")
+	ok(chatHas("FullSend is off"), "and says why")
 	ns.MailPanel.OnSendTab(true)
 	eq(ns.MailPanel.IsShown(), false, "off: the Send Mail tab opens nothing")
-	SlashCmdList.SENDIT("log")
-	SlashCmdList.SENDIT("help")
-	ok(chatHas("/si mail"), "help lists the commands")
+	SlashCmdList.FULLSEND("log")
+	SlashCmdList.FULLSEND("help")
+	ok(chatHas("/fs mail"), "help lists the commands")
 	ns.Settings.Click("RightButton")
 	eq(ns.MailPanel.IsShown(), false)
 	ns.Settings.Click("LeftButton")
 	eq(ns.Settings.IsShown(), true, "the minimap button's left click")
 end)
 
-test("with BagsNasty running, SendIt plans from BagsNasty's scan and runs no engine of its own", function()
+test("with BagsNasty running, FullSend plans from BagsNasty's scan and runs no engine of its own", function()
 	local state = MailWorld()
 	Mock.Boot(state)
 	local theirs = { characterKey = "Me-Testrealm", groups = {}, stacks = {}, questLog = { objectiveItems = {} },
@@ -1084,18 +1084,18 @@ test("renamed from GetSent: the old saved table comes over, the old copy is swit
 	eq(ns.db.mailOpen, false)
 	ok(ns.db ~= state.oldDB, "as a copy")
 	eq(disabled, "GetSent", "the old copy is off from the next login")
-	eq(ns.waiting, true, "and SendIt waits for the reload: never two mail lists")
+	eq(ns.waiting, true, "and FullSend waits for the reload: never two mail lists")
 	ok(chatHas("new name of GetSent"))
-	SlashCmdList.SENDIT("mail")
+	SlashCmdList.FULLSEND("mail")
 	eq(ns.MailPanel.IsShown(), false)
-	-- After the reload: the old copy is gone, SendIt runs on what it took over.
+	-- After the reload: the old copy is gone, FullSend runs on what it took over.
 	local state2 = MailWorld()
 	state2.savedDB = ns.db
 	local ns2 = Mock.Login(state2)
 	eq(ns2.waiting, nil)
 	eq(ns2.db.mail.bank["Testrealm-Horde"], "Banker")
-	eq(SLASH_SENDIT2, "/si")
-	eq(SLASH_SENDIT3, "/gs")
+	eq(SLASH_FULLSEND2, "/fs")
+	eq(SLASH_FULLSEND3, "/gs")
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

@@ -1,6 +1,6 @@
-# SendIt
+# FullSend
 
-**Your loot, where it belongs.** SendIt sorts your bags by kind and mails it to your bank alt, friends or guild in one click, while keeping back anything a quest still needs.
+**Your loot, where it belongs.** FullSend sorts your bags by kind and mails it to your bank alt, friends or guild in one click, while keeping back anything a quest still needs.
 
 Built for **WoW: Forever**.
 Languages: English, Deutsch, Français, Español.
@@ -21,9 +21,9 @@ Languages: English, Deutsch, Français, Español.
 2. Pick an alt and tick what to send.
 3. Press Send.
 
-Settings: open from the minimap button or type /si.
+Settings: open from the minimap button or type /fs.
 
 ## Commands
-*   `/si` opens settings
-*   `/si mail` opens the mail list
-*   `/si log` shows what was mailed
+*   `/fs` opens settings
+*   `/fs mail` opens the mail list
+*   `/fs log` shows what was mailed

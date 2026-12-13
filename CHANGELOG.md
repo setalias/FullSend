@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New name: GetSent is now SendIt. Type `/si` (the old `/gs` still works). If the old GetSent folder is still installed, your settings come over at the next login and SendIt asks for one `/reload`.
+- New name: GetSent is now FullSend. Type `/fs` (the old `/gs` still works). If the old GetSent folder is still installed, your settings come over at the next login and FullSend asks for one `/reload`.
 - New icon: painted art (a flying letter) replaces the lettered badge on the minimap button, in the AddOns list and in the settings menu.
 
 ## 1.0.0
@@ -20,8 +20,8 @@ First release. The mail list that began inside BagsNasty, now an addon of its ow
 - Your ticks are remembered for each recipient.
 - One search box across alts, favorites, friends and guild.
 - Opens beside Postbox when you use it.
-- Makes room at the mailbox: EllesmereUI's Alt List and NaowhForever's mail buttons open where the mail list does, so SendIt turns them off once and says so. A setting brings them back.
+- Makes room at the mailbox: EllesmereUI's Alt List and NaowhForever's mail buttons open where the mail list does, so FullSend turns them off once and says so. A setting brings them back.
 - When the game asks you to confirm a letter, the run waits for your answer.
 - A power button in settings turns the whole list off.
 - German, French and Spanish.
-- If you used the mail list in a BagsNasty 2.7.0 beta, your bank alt, ticks, routes and favorites come over the first time SendIt runs.
+- If you used the mail list in a BagsNasty 2.7.0 beta, your bank alt, ticks, routes and favorites come over the first time FullSend runs.

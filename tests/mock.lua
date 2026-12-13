@@ -1,4 +1,4 @@
--- A small stand-in for the WoW: Forever client, enough to load SendIt and drive its events.
+-- A small stand-in for the WoW: Forever client, enough to load FullSend and drive its events.
 -- Tests describe the game in `Mock.state`, call Mock.Boot(), then fire events and run timers.
 -- Update this file whenever the addon starts using a new API.
 
@@ -12,7 +12,7 @@ local ADDON_FILES -- read from the TOC
 
 local function ReadToc(root)
 	local files = {}
-	for line in io.lines(root .. "SendIt.toc") do
+	for line in io.lines(root .. "FullSend.toc") do
 		line = line:gsub("\r", "")
 		if line ~= "" and not line:match("^##") and not line:match("^#") then
 			files[#files + 1] = line
@@ -415,7 +415,7 @@ local function Install(state)
 	_G.SendMail = function(to, subject, body)
 		if mail.blocked then -- this client wants a click for every letter
 			mail.blocked = nil
-			Mock.Fire("ADDON_ACTION_FORBIDDEN", "SendIt", "SendMail()")
+			Mock.Fire("ADDON_ACTION_FORBIDDEN", "FullSend", "SendMail()")
 			return
 		end
 		local letter = { to = to, subject = subject, body = body, items = {}, money = mail.money or 0 }
@@ -785,7 +785,7 @@ local function Install(state)
 	_G.QuestieLoader = state.questieLoader -- the Questie addon, when a test installs one
 	_G.Auctionator = state.auctionator
 	_G.Baganator = state.baganator
-	_G.SendItDB = state.savedDB
+	_G.FullSendDB = state.savedDB
 	_G.GetSentDB = state.oldDB -- the addon under its first name, when a test has it installed
 	_G.BagsNastyDB = state.bnDB
 	_G.PackYerBagsDB = state.pybDB
@@ -863,7 +863,7 @@ function Mock.Boot(state, root)
 	for _, file in ipairs(ADDON_FILES) do
 		local chunk, err = loadfile(root .. file:gsub("\\", "/"))
 		assert(chunk, err)
-		chunk("SendIt", ns)
+		chunk("FullSend", ns)
 	end
 	Mock.ns = ns
 	return ns

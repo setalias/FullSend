@@ -1,15 +1,15 @@
--- SendIt: Spanish (esES). Keys are the English texts in the code; a missing
+-- FullSend: Spanish (esES). Keys are the English texts in the code; a missing
 -- line falls back to English. Machine-assisted: a native speaker check is welcome.
 local _, ns = ...
 ns.AddLocale("esES", {
 	["%d stacks in %d letters."] = "%d montones en %d cartas.",
 	["%d stacks in 1 letter."] = "%d montones en 1 carta.",
 	["%s and %d more"] = "%s y %d más",
-	["%s is off now: this list does its job. SendIt's settings bring it back."] = "%s: desactivado. Esta lista hace su trabajo. Los ajustes de SendIt lo reactivan.",
+	["%s is off now: this list does its job. FullSend's settings bring it back."] = "%s: desactivado. Esta lista hace su trabajo. Los ajustes de FullSend lo reactivan.",
 	["%s |cff999999to %s|r"] = "%s |cff999999para %s|r",
-	["/si - open or close settings"] = "/si - abrir o cerrar los ajustes",
-	["/si log - what was mailed, and why a run stopped"] = "/si log - qué se envió y por qué se detuvo un envío",
-	["/si mail - open or close the mail list"] = "/si mail - abrir o cerrar la lista de correo",
+	["/fs - open or close settings"] = "/fs - abrir o cerrar los ajustes",
+	["/fs log - what was mailed, and why a run stopped"] = "/fs log - qué se envió y por qué se detuvo un envío",
+	["/fs mail - open or close the mail list"] = "/fs mail - abrir o cerrar la lista de correo",
 	["Alts"] = "Alters",
 	["Bank alt: picked for you at every mailbox."] = "Alter banco: se elige por ti en cada buzón.",
 	["Click again: send to %d characters"] = "Clic otra vez: enviar a %d personajes",
@@ -32,8 +32,8 @@ ns.AddLocale("esES", {
 	["Food and drink"] = "Comida y bebida",
 	["Friends"] = "Amigos",
 	["Gems"] = "Gemas",
-	["SendIt is off. Turn it on with the power button in its settings."] = "SendIt está apagado. Enciéndelo con el botón de encendido en sus ajustes.",
-	["SendIt log"] = "Registro de SendIt",
+	["FullSend is off. Turn it on with the power button in its settings."] = "FullSend está apagado. Enciéndelo con el botón de encendido en sus ajustes.",
+	["FullSend log"] = "Registro de FullSend",
 	["Gold"] = "Oro",
 	["Gold: %dg goes"] = "Oro: salen %d o",
 	["Guild"] = "Hermandad",
@@ -97,7 +97,7 @@ ns.AddLocale("esES", {
 	["To: %s"] = "Para: %s",
 	["Turn off %s"] = "Desactivar: %s",
 	["Turned %s back on. It may need a /reload to show."] = "%s: activado de nuevo. Puede hacer falta un /reload para verlo.",
-	["Turned off %s. SendIt's settings bring it back."] = "%s: desactivado. Los ajustes de SendIt lo reactivan.",
+	["Turned off %s. FullSend's settings bring it back."] = "%s: desactivado. Los ajustes de FullSend lo reactivan.",
 	["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."] = "Escribe en la búsqueda para mirar a la vez alters, favoritos, amigos y hermandad. Intro elige el primer nombre.",
 	["Unbound blues and better"] = "Azules sin ligar y mejores",
 	["Unbound greens"] = "Verdes sin ligar",
@@ -111,5 +111,5 @@ ns.AddLocale("esES", {
 	["keep %dg"] = "guardar %d o",
 	["quest keeps %d"] = "la misión se queda %d",
 	["to %s"] = "para %s",
-	["SendIt is the new name of GetSent. Your settings came over. Type /reload to finish, then delete the old GetSent folder."] = "SendIt es el nuevo nombre de GetSent. Tus ajustes se han traspasado. Escribe /reload para terminar y luego borra la carpeta antigua de GetSent.",
+	["FullSend is the new name of GetSent. Your settings came over. Type /reload to finish, then delete the old GetSent folder."] = "FullSend es el nuevo nombre de GetSent. Tus ajustes se han traspasado. Escribe /reload para terminar y luego borra la carpeta antigua de GetSent.",
 })

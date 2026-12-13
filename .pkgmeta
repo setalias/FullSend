@@ -1,11 +1,11 @@
-package-as: SendIt
+package-as: FullSend
 
 manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown
 
-# QuestieDB (the standalone data library, not the Questie addon) is installed with SendIt by
-# the CurseForge app, so SendIt knows what a quest still needs. The TOC keeps it optional, so a
+# QuestieDB (the standalone data library, not the Questie addon) is installed with FullSend by
+# the CurseForge app, so FullSend knows what a quest still needs. The TOC keeps it optional, so a
 # manual install without it still loads (quest items are then kept).
 required-dependencies:
   - questiedb
