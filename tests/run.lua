@@ -291,6 +291,12 @@ test("mail gold: an alt gets what is over the kept amount, in the last letter", 
 	eq(Mock.state.mail.sent[#Mock.state.mail.sent].money, 500000 - 400000 - 30)
 	eq(#Mock.state.mail.sent[#Mock.state.mail.sent].items, 0)
 	Mock.Fire("MAIL_SEND_SUCCESS")
+	-- Less than one gold over: no letter is spent on small change.
+	local before = #Mock.state.mail.sent
+	eq(ns.MailBox.Start("Banker", {}, Mock.state.money - 5000), true)
+	Mock.RunTimers()
+	eq(ns.MailBox.Job(), nil)
+	eq(#Mock.state.mail.sent, before, "50s over the kept amount: nothing mailed")
 	P.SetGold(nil)
 	eq(P.Gold(), nil)
 end)
@@ -718,6 +724,25 @@ test("first run: BagsNasty's saved mail list comes over; a second run leaves Get
 	state2.bnDB = state.bnDB
 	local ns2 = Mock.Login(state2)
 	eq(ns2.db.mail.bank["Testrealm-Horde"], "Other")
+	eq(ns2.db.importedFromBagsNasty, nil)
+end)
+
+test("BagsNasty was off on GetSent's first run: its mail list still comes over on a later login", function()
+	-- First run without BagsNasty: GetSent saved only empty tables and defaults.
+	local state = MailWorld()
+	state.savedDB = { version = 1, mailOpen = true, mail = { bank = {}, sets = {}, folded = {} } }
+	state.bnDB = { version = 1, mail = { bank = { ["Testrealm-Horde"] = "Banker" } },
+		chars = { ["Banker-Testrealm"] = { who = { faction = "Horde", level = 5 } } } }
+	local ns = Mock.Login(state)
+	eq(ns.db.importedFromBagsNasty, true)
+	eq(ns.db.mail.bank["Testrealm-Horde"], "Banker")
+	eq(ns.db.chars["Banker-Testrealm"].who.level, 5)
+	-- Once the player ticked something in GetSent, BagsNasty's table is never read.
+	local state2 = MailWorld()
+	state2.savedDB = { version = 1, mail = { bank = {}, sets = { ["Friend-Testrealm"] = { HERB = true } } } }
+	state2.bnDB = state.bnDB
+	local ns2 = Mock.Login(state2)
+	eq(ns2.db.mail.bank["Testrealm-Horde"], nil)
 	eq(ns2.db.importedFromBagsNasty, nil)
 end)
 

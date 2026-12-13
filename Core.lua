@@ -149,26 +149,72 @@ function ns.FromBagsNasty(bn)
 	return out
 end
 
--- Fills in missing settings. The first time, what BagsNasty's mail list saved is brought over.
--- A database from a newer or unknown format is set aside (kept under `previous`), so a bad file
--- can never break loading.
+-- True when a saved mail table holds nothing the player set (no bank alt, ticks, routes...).
+local function MailEmpty(mail)
+	if type(mail) ~= "table" then
+		return true
+	end
+	for _, value in pairs(mail) do
+		if type(value) ~= "table" or next(value) ~= nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- Brings over what BagsNasty's mail list saved, once, and only while GetSent itself has nothing
+-- saved about mail: on the very first run, or later when BagsNasty was off (its saved table is
+-- only readable while it is enabled) the first time GetSent ran. Never overwrites the player's
+-- own GetSent picks. Returns true when something came over.
+function ns.ImportFromBagsNasty(db)
+	if db.importedFromBagsNasty or not MailEmpty(db.mail) then
+		return false
+	end
+	local theirs = ns.FromBagsNasty(BagsNastyDB)
+	if not theirs or MailEmpty(theirs.mail) then
+		return false
+	end
+	db.mail = theirs.mail
+	for _, key in ipairs({ "mailPoint", "mailSize" }) do
+		if db[key] == nil then
+			db[key] = theirs[key]
+		end
+	end
+	if theirs.mailOpen == false and db.mailOpen == nil then
+		db.mailOpen = false
+	end
+	if type(db.chars) ~= "table" then
+		db.chars = {}
+	end
+	for key, record in pairs(theirs.chars or {}) do
+		if db.chars[key] == nil then
+			db.chars[key] = record
+		end
+	end
+	db.importedFromBagsNasty = true
+	return true
+end
+
+-- Fills in missing settings. What BagsNasty's mail list saved is brought over once
+-- (ns.ImportFromBagsNasty). A database from a newer or unknown format is set aside (kept under
+-- `previous`), so a bad file can never break loading.
 function ns.InitDB()
 	local db = GetSentDB
 	if type(db) ~= "table" then
-		db = ns.FromBagsNasty(BagsNastyDB) or {}
-		db.importedFromBagsNasty = next(db) ~= nil or nil
+		db = {}
 	end
 	if db.version ~= nil and db.version ~= ns.DB_VERSION then
 		db = { previous = db }
 	end
 	db.version = ns.DB_VERSION
+	if db.chars ~= nil and type(db.chars) ~= "table" then
+		db.chars = nil
+	end
+	ns.ImportFromBagsNasty(db)
 	for key, value in pairs(DEFAULTS) do
 		if db[key] == nil or type(db[key]) ~= type(value) then
 			db[key] = value
 		end
-	end
-	if db.chars ~= nil and type(db.chars) ~= "table" then
-		db.chars = nil
 	end
 	GetSentDB = db
 	ns.db = db

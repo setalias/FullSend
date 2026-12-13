@@ -1,5 +1,5 @@
 -- MailPanel: the mail tool's window, a kit panel that opens beside the mailbox's Send Mail tab
--- (or with /bn mail). Top: who gets it. The Alts, Favorites, Friends and Guild tabs list names, a
+-- (or with /gs mail). Top: who gets it. The Alts, Favorites, Friends and Guild tabs list names, a
 -- search box narrows them, the star marks your bank alt (picked for you next time) or, on a friend
 -- or guild member, a favorite (kept on the Favorites tab for all your characters). A picked name
 -- also lands in the game's own To: box. Under that: what goes. A right-click on a kind (Shift +
@@ -1073,7 +1073,7 @@ function Panel.IsShown()
 	return frame ~= nil and frame:IsShown() and true or false
 end
 
--- /bn mail: opens or closes the window.
+-- /gs mail: opens or closes the window.
 function Panel.Toggle()
 	if Panel.IsShown() then
 		Panel.Hide()
