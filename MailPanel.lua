@@ -53,8 +53,21 @@ function Panel.People()
 	local Box = ns.MailBox
 	local lists = {
 		alts = Box.Alts,
+		-- Favorites: the starred bank alt first, then the starred friends and guild members.
 		favs = function()
-			return ns.Mail.Favorites(Box.Me())
+			local out, seen = {}, {}
+			for _, alt in ipairs(Box.Alts()) do
+				if alt.bank then
+					alt.star = "alts" -- its star is the bank alt star
+					out[#out + 1], seen[alt.name] = alt, true
+				end
+			end
+			for _, person in ipairs(ns.Mail.Favorites(Box.Me())) do
+				if not seen[person.name] then
+					out[#out + 1] = person
+				end
+			end
+			return out
 		end,
 		friends = Box.Friends,
 		guild = Box.Guild,
@@ -558,7 +571,7 @@ local function PersonRow(i)
 	row.star.icon:SetSize(12, 12)
 	row.star.icon:SetPoint("CENTER")
 	row.star:SetScript("OnClick", function()
-		if row.who and row.who.tab == "alts" then
+		if row.who and (row.who.tab == "alts" or row.who.star == "alts") then
 			Panel.StarClick(row.person)
 		else
 			Panel.FavClick(row.who)
@@ -566,7 +579,8 @@ local function PersonRow(i)
 	end)
 	row.star:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(row.who and row.who.tab == "alts" and L["Bank alt: picked for you at every mailbox."]
+		local bank = row.who and (row.who.tab == "alts" or row.who.star == "alts")
+		GameTooltip:SetText(bank and L["Bank alt: picked for you at every mailbox."]
 			or L["Favorite: kept on the Favorites tab for all your characters."], 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
@@ -588,7 +602,7 @@ local function RenderPeople()
 		local row = PersonRow(i)
 		row.person, row.who = person.name, person
 		local starred = person.bank
-		if person.tab ~= "alts" then
+		if person.tab ~= "alts" and person.star ~= "alts" then
 			starred = person.fav or ns.Mail.IsFavorite(ns.MailBox.Me(), person.name)
 		end
 		row:SetWidth(width)

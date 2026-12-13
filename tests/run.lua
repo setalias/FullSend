@@ -1009,6 +1009,21 @@ test("with BagsNasty running, GetSent plans from BagsNasty's scan and runs no en
 	_G.BagsNastyAPI = nil
 end)
 
+test("favorites tab: the starred bank alt is listed there too, first", function()
+	local ns = Mock.Login(MailWorld())
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde", classFile = "ROGUE", level = 5 } }
+	local P = ns.MailPanel
+	P.Show()
+	P.StarClick("Banker")
+	P.state.tab, P.state.search = "favs", nil
+	local list = P.People()
+	eq(#list, 1, "the bank alt is a favorite")
+	eq(list[1].name, "Banker")
+	eq(list[1].bank, true)
+	P.StarClick("Banker")
+	eq(#P.People(), 0, "star off: gone again")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)
