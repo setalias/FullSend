@@ -1,4 +1,4 @@
-// Checks every game event name FullSend listens to against Forever's event list
+// Checks every game event name SendIt listens to against Forever's event list
 // (tools/forever-api/forever-api.json). Event names are written in UPPER_SNAKE_CASE string
 // literals passed to PYB.On(...) or listed in a table of events (*_EVENTS = { ... }).
 // Adapted from BagsNasty's tools/check-events.js.

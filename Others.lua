@@ -1,12 +1,12 @@
 -- Others: mail helpers of other addons that sit where the mail list opens, beside the Send Mail
 -- tab. EllesmereUI has an Alt List there, NaowhForever its Alts, Attach and Send Groups buttons.
--- The mail list does their job, so while it is on FullSend turns such a helper off: once, through
--- the helper's own on/off setting, with a line in the mail list and in /fs log saying so. The
--- setting on FullSend's Mail list page (shown when one of them is installed) brings them back,
--- and so does FullSend's power button. A helper the player turns on again in its own addon stays
+-- The mail list does their job, so while it is on SendIt turns such a helper off: once, through
+-- the helper's own on/off setting, with a line in the mail list and in /si log saying so. The
+-- setting on SendIt's Mail list page (shown when one of them is installed) brings them back,
+-- and so does SendIt's power button. A helper the player turns on again in its own addon stays
 -- on: the mail list then opens beside it instead of over it.
 --
--- Saved: db.others[key] = { keys = { ... } } for a helper FullSend turned off (and which of its
+-- Saved: db.others[key] = { keys = { ... } } for a helper SendIt turned off (and which of its
 -- switches were on), so only those come back. db.takeOver = false leaves every helper alone.
 -- Nothing here reads another addon's files or frames beyond its saved on/off switch.
 
@@ -152,12 +152,12 @@ function Others.Present()
 	return out
 end
 
--- True when FullSend may turn helpers off: the mail list is on and the setting allows it.
+-- True when SendIt may turn helpers off: the mail list is on and the setting allows it.
 function Others.TakesOver()
 	return ns.db ~= nil and ns.db.mailEnabled ~= false and ns.db.takeOver ~= false
 end
 
--- Turns off each helper that is on and that FullSend has not turned off before. Remembers what
+-- Turns off each helper that is on and that SendIt has not turned off before. Remembers what
 -- it switched, says so once in the mail list (Others.note) and in the log.
 function Others.Settle()
 	if not Others.TakesOver() then
@@ -168,13 +168,13 @@ function Others.Settle()
 		local keys = saved[helper.key] == nil and helper.present() and helper.on() or nil
 		if keys and helper.off(keys) then
 			saved[helper.key] = { keys = keys }
-			Others.note = (L["%s is off now: this list does its job. FullSend's settings bring it back."]):format(helper.label)
-			ns.Log((L["Turned off %s. FullSend's settings bring it back."]):format(helper.label))
+			Others.note = (L["%s is off now: this list does its job. SendIt's settings bring it back."]):format(helper.label)
+			ns.Log((L["Turned off %s. SendIt's settings bring it back."]):format(helper.label))
 		end
 	end
 end
 
--- Turns back on what FullSend turned off, and forgets it (the setting was unticked, or FullSend
+-- Turns back on what SendIt turned off, and forgets it (the setting was unticked, or SendIt
 -- was turned off).
 function Others.Restore()
 	local saved = Saved()

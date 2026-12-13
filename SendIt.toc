@@ -1,10 +1,10 @@
 ## Interface: 16001
-## Title: FullSend
-## Notes: Mail your loot to your bank alt in one click. Never sends what a quest still needs. /fs
-## Notes-deDE: Schick deine Beute mit einem Klick an deinen Bank-Twink. Was eine Quest noch braucht, bleibt hier. /fs
-## Notes-frFR: Envoyez votre butin à votre reroll banque en un clic. Ce qu'une quête demande encore reste avec vous. /fs
-## Notes-esES: Envía tu botín a tu alter banco con un clic. Lo que una misión aún necesita se queda contigo. /fs
-## Notes-esMX: Envía tu botín a tu alter banco con un clic. Lo que una misión aún necesita se queda contigo. /fs
+## Title: SendIt
+## Notes: Mail your loot to your bank alt in one click. Never sends what a quest still needs. /si
+## Notes-deDE: Schick deine Beute mit einem Klick an deinen Bank-Twink. Was eine Quest noch braucht, bleibt hier. /si
+## Notes-frFR: Envoyez votre butin à votre reroll banque en un clic. Ce qu'une quête demande encore reste avec vous. /si
+## Notes-esES: Envía tu botín a tu alter banco con un clic. Lo que una misión aún necesita se queda contigo. /si
+## Notes-esMX: Envía tu botín a tu alter banco con un clic. Lo que una misión aún necesita se queda contigo. /si
 ## Author: rooster808
 ## Version: @project-version@
 ## Category: Mail
@@ -14,9 +14,9 @@
 ## Category-esMX: Correo
 ## X-Curse-Project-ID: 1871672
 ## X-Localizations: enUS, deDE, frFR, esES, esMX
-## IconTexture: Interface\AddOns\FullSend\Libs\ForeverKit\media\badge_FS
+## IconTexture: Interface\AddOns\SendIt\Libs\ForeverKit\media\badge_SI
 ## OptionalDeps: QuestieDB, Auctionator, BagsNasty, Postbox, GetSent
-## SavedVariables: FullSendDB
+## SavedVariables: SendItDB
 
 Libs\LibStub\LibStub.lua
 Libs\ForeverKit\Kit.lua
