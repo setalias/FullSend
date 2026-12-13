@@ -1,0 +1,168 @@
+-- GetSent's settings window (the kit's), its minimap button and its place in the other Forever
+-- addons' switcher. One heading, "GetSent", with a power button that turns the mail list off.
+
+local _, ns = ...
+local L = ns.L
+local Kit = LibStub("ForeverKit-1")
+
+local Settings = {}
+ns.Settings = Settings
+
+local BANNER_W, BANNER_H = 1024, 341 -- the part of media/banner.tga the art uses (tools/make-banner.py)
+
+-- ----------------------------------------------------------------- pages
+
+-- Redraws the mail list when it is open.
+local function Redraw()
+	if ns.MailPanel.IsShown() then
+		ns.MailPanel.Refresh()
+	end
+end
+
+-- The Mail list page: when it opens, how it works, and which kinds it offers.
+local function BuildMail(page)
+	page:Section(L["Mail list"])
+	page:Buttons({
+		{ L["Open mail list"], 140, function()
+			ns.MailPanel.Show()
+		end },
+	})
+	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
+		L["Only when there's something to mail. Pick who gets it, tick what goes."])
+	page:Check(L["Show the minimap button"], nil, function()
+		return not ns.db.minimapHide
+	end, function(v)
+		ns.db.minimapHide = not v
+		Settings.UpdateMinimap()
+	end)
+	page:Text(L["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."]) -- luacheck: no max line length
+	page:Text(L["With one of your alts picked, the Gold line sends your spare gold along. Click it and type how much to keep."]) -- luacheck: no max line length
+	page:Text(L["Right-click an item in the mail list to keep some of it on hand. Only what you carry over that number is mailed."]) -- luacheck: no max line length
+	page:Text(L["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."]) -- luacheck: no max line length
+	page:Section(L["Kinds in the list"])
+	for _, def in ipairs(ns.Mail.CATEGORIES) do
+		local key = def.key
+		page:Check(def.label, key == "KEPT" and L["Quest items, and anything you may still need."] or nil,
+			function()
+				return not ns.Mail.DB().hidden[key]
+			end,
+			function(v)
+				ns.Mail.DB().hidden[key] = (not v) or nil
+				Redraw()
+			end)
+	end
+end
+
+-- The Commands page.
+local function BuildHelp(page)
+	page:Section(L["Commands"])
+	for _, line in ipairs(ns.Help()) do
+		page:Text(line)
+	end
+end
+
+local PAGES = {
+	{ group = "GetSent", power = {
+		get = function()
+			return ns.db.mailEnabled ~= false
+		end,
+		set = function(on)
+			ns.db.mailEnabled = on and true or false
+			if not on then
+				ns.MailPanel.Hide()
+			end
+		end,
+	} },
+	{ key = "mail", label = L["Mail list"], subtitle = L["The mail list, and the kinds of things it offers."],
+		build = BuildMail, reset = false },
+	{ key = "help", label = L["Commands"], subtitle = L["Every command."], build = BuildHelp },
+}
+
+-- ----------------------------------------------------------------- the window
+
+local win -- the kit window, made on first use
+
+-- The window, made on first use.
+function Settings.Window()
+	if not win then
+		win = Kit.NewSettings({
+			name = "GetSentSettings",
+			db = function()
+				return ns.db
+			end,
+			header = { texture = ns.MEDIA .. "banner", width = BANNER_W, height = BANNER_H, texWidth = 1024,
+				texHeight = 512, margin = 4, x = 8, fadeFrom = 0.7 },
+			pages = PAGES,
+			onError = ns.Fault,
+			version = Kit.Version(ns.ADDON),
+			suite = "GetSent",
+		})
+		Settings.pages = win.pages -- for tests
+	end
+	return win
+end
+
+-- Opens the window on page key (or the last page shown).
+function Settings.Open(key)
+	Settings.Window():Open(key)
+end
+
+-- True while the window is open.
+function Settings.IsShown()
+	return win ~= nil and win:IsShown()
+end
+
+-- Opens or closes the window.
+function Settings.Toggle()
+	if Settings.IsShown() then
+		win:Close()
+	else
+		Settings.Open()
+	end
+end
+
+-- ----------------------------------------------------------------- minimap button
+
+-- The minimap tooltip.
+local function FillTooltip(tooltip)
+	tooltip:AddLine("GetSent")
+	tooltip:AddLine(L["Left-click: settings"], 0.7, 0.7, 0.7)
+	tooltip:AddLine(L["Right-click: the mail list"], 0.7, 0.7, 0.7)
+end
+
+-- Left-click opens or closes settings, right-click the mail list.
+function Settings.Click(button)
+	if button == "RightButton" then
+		ns.COMMANDS.mail()
+	else
+		Settings.Toggle()
+	end
+end
+
+-- Shows or hides the minimap button per the setting.
+function Settings.UpdateMinimap()
+	if Settings.minimap then
+		Settings.minimap:Update()
+	end
+end
+
+-- At login: the switcher entry and the minimap button. Nothing for a blocked player.
+function Settings.Setup()
+	if Kit.IsBlocked() then
+		return
+	end
+	Kit.RegisterSuite({ key = "GetSent", title = "GetSent", icon = ns.ICON, open = function()
+		Settings.Open()
+	end, window = function()
+		return Settings.Window()
+	end })
+	Settings.minimap = Kit.NewMinimapButton({
+		name = "GetSent",
+		icon = ns.ICON,
+		db = function()
+			return ns.db
+		end,
+		onClick = Settings.Click,
+		tooltip = FillTooltip,
+	})
+end

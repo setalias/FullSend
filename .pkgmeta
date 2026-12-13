@@ -1,0 +1,25 @@
+package-as: GetSent
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# QuestieDB (the standalone data library, not the Questie addon) is installed with GetSent by
+# the CurseForge app, so GetSent knows what a quest still needs. The TOC keeps it optional, so a
+# manual install without it still loads (quest items are then kept).
+required-dependencies:
+  - questiedb
+
+ignore:
+  - README.md
+  - tests
+  - tools
+  - media/banner.png
+  - media/logo.png
+  - Libs/BagsNastyEngine/SOURCE
+  - Libs/ForeverKit/SOURCE
+  - .github
+  - .luacheckrc
+  - .editorconfig
+  - .gitattributes
+  - .gitignore
