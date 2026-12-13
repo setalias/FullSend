@@ -14,7 +14,7 @@
 ## Category-esMX: Correo
 ## X-Curse-Project-ID: 1871672
 ## X-Localizations: enUS, deDE, frFR, esES, esMX
-## IconTexture: Interface\AddOns\GetSent\media\icon
+## IconTexture: Interface\AddOns\GetSent\Libs\ForeverKit\media\badge_GS
 ## OptionalDeps: QuestieDB, Auctionator, BagsNasty, Postbox
 ## SavedVariables: GetSentDB
 
