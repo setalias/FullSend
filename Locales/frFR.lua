@@ -52,7 +52,7 @@ ns.AddLocale("frFR", {
 	["NaowhForever's mail buttons"] = "Boutons de courrier de NaowhForever",
 	["No alts yet. Log in to each one once and it shows up here."] = "Pas encore de rerolls. Connectez chacun une fois et il apparaîtra ici.",
 	["No favorites yet. Star a friend or a guild member."] = "Pas encore de favoris. Marquez un ami ou un membre de guilde d'une étoile.",
-	["None of your friends is in this game on your side right now. The game only names a Battle.net friend's character while they play here; once seen, they stay listed. To mail anyone now, type their full name in Search."] = "Aucun de vos amis n'est dans ce jeu de votre côté en ce moment. Le jeu ne donne le personnage d'un ami Battle.net que pendant qu'il joue ici ; une fois vu, il reste dans la liste. Pour écrire à quelqu'un maintenant, tapez son nom complet dans la recherche.",
+	["No friends seen online in game yet. Blizzard only names a Battle.net friend's character while they play as visible. Once seen, they stay listed. To mail now, pick from Guild or type a name in Search."] = "Aucun ami vu en ligne dans le jeu pour l'instant. Blizzard ne donne le personnage d'un ami Battle.net que pendant qu'il joue en étant visible. Une fois vu, il reste dans la liste. Pour envoyer du courrier maintenant, choisissez dans la guilde ou tapez un nom dans la recherche.",
 	["No guild members to show."] = "Aucun membre de guilde à afficher.",
 	["No name matches."] = "Aucun nom ne correspond.",
 	["Not enough money for the postage (%s)."] = "Pas assez d'argent pour l'affranchissement (%s).",

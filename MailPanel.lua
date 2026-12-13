@@ -640,7 +640,7 @@ local function RenderPeople()
 		elseif state.tab == "favs" then
 			empty = L["No favorites yet. Star a friend or a guild member."]
 		elseif state.tab == "friends" then
-			empty = L["None of your friends is in this game on your side right now. The game only names a Battle.net friend's character while they play here; once seen, they stay listed. To mail anyone now, type their full name in Search."] -- luacheck: no max line length
+			empty = L["No friends seen online in game yet. Blizzard only names a Battle.net friend's character while they play as visible. Once seen, they stay listed. To mail now, pick from Guild or type a name in Search."] -- luacheck: no max line length
 		else
 			empty = L["No guild members to show."]
 		end
