@@ -37,7 +37,8 @@ ns.Now = Kit.Now
 
 -- Where the addon's textures live.
 ns.MEDIA = "Interface\\AddOns\\GetSent\\media\\"
-ns.ICON = ns.MEDIA .. "icon"
+-- The family's lettered badge (GS) where the kit has one, else the addon's own art.
+ns.ICON = (Kit.BadgeIcon and Kit.BadgeIcon("GetSent")) or (ns.MEDIA .. "icon")
 
 -- "|cffrrggbb" for a color given as { r, g, b } (0 to 1).
 function ns.ColorCode(c)
@@ -383,7 +384,14 @@ ns.On("PLAYER_LOGIN", function()
 			ns.RequestScan()
 		end
 	end)
-	if not ns.BagsNastyScans() then
+	if ns.BagsNastyScans() then
+		-- BagsNasty scans: follow each of its scans instead of running the engine here.
+		if type(_G.BagsNastyAPI.OnScan) == "function" then
+			_G.BagsNastyAPI.OnScan(function()
+				ns.ScanNow()
+			end)
+		end
+	else
 		ns.Notify("LOGIN") -- the engine's own modules start (quest data, what was learned)
 	end
 	ns.RequestScan()
