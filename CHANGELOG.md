@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Icon repainted: bolder letters, a thicker gold ring and a color of its own (blue), so it is easier to spot among your minimap buttons.
+
 ## 1.0.0
 
 First release. The mail list that began inside BagsNasty, now an addon of its own.
