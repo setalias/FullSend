@@ -78,33 +78,65 @@ function Box.Alts()
 	return ns.Mail.Alts(ns.db and ns.db.chars, Box.Me())
 end
 
--- Battle.net friends who are in this game now, on your side: their character's name, realm,
--- level and class. Added to out.
-local function BattleNetFriends(out, me)
+-- One game account of a Battle.net friend: added to out when it is a character in this game on
+-- your side. tally counts why the others were left out (for /gs log, no names).
+local function BattleNetCharacter(out, me, game, tally)
+	if type(game) ~= "table" or ns.IsSecret(game) or ns.Known(game.isOnline) ~= true then
+		return
+	end
+	tally.online = tally.online + 1
+	if ns.String(game.clientProgram) ~= "WoW" then
+		return
+	end
+	local project = ns.Number(_G.WOW_PROJECT_ID)
+	local theirs, faction = ns.Number(game.wowProjectID), ns.String(game.factionName)
+	if theirs and project and theirs ~= project then
+		tally.otherGame = tally.otherGame + 1
+		return
+	end
+	if faction and me.faction and faction ~= me.faction then
+		tally.otherSide = tally.otherSide + 1
+		return
+	end
+	local name = ns.String(game.characterName)
+	if not name or name == "" then
+		tally.noName = tally.noName + 1
+		return
+	end
+	tally.here = tally.here + 1
+	out[#out + 1] = { name = name, realm = ns.String(game.realmName), level = ns.Number(game.characterLevel),
+		online = true, battleNet = true }
+end
+
+-- Battle.net friends who are in this game now, on your side: their character's name, realm and
+-- level. Every game account of a friend is looked at, not only the one the game puts first (a
+-- friend with the Battle.net app open as well would be missed). Added to out.
+local function BattleNetFriends(out, me, tally)
 	local count = ns.Number((Ask(Global("BNGetNumFriends")))) or 0
 	local info = Fn("C_BattleNet", "GetFriendAccountInfo")
-	local project = ns.Number(_G.WOW_PROJECT_ID)
-	for i = 1, info and count or 0 do
-		local account = Ask(info, i)
-		local game = type(account) == "table" and not ns.IsSecret(account) and account.gameAccountInfo
-		if type(game) == "table" and not ns.IsSecret(game) and ns.Known(game.isOnline) == true
-			and ns.String(game.clientProgram) == "WoW" then
-			local theirs, faction = ns.Number(game.wowProjectID), ns.String(game.factionName)
-			local name = ns.String(game.characterName)
-			if name and name ~= "" and (not theirs or not project or theirs == project)
-				and (not faction or not me.faction or faction == me.faction) then
-				out[#out + 1] = { name = name, realm = ns.String(game.realmName), level = ns.Number(game.characterLevel),
-					online = true }
+	local accounts = Fn("C_BattleNet", "GetFriendNumGameAccounts")
+	local account = Fn("C_BattleNet", "GetFriendGameAccountInfo")
+	tally.battleNet = count
+	for i = 1, count do
+		local n = accounts and account and ns.Number((Ask(accounts, i))) or 0
+		if n > 0 then
+			for j = 1, n do
+				BattleNetCharacter(out, me, Ask(account, i, j), tally)
 			end
+		elseif info then
+			local friend = Ask(info, i)
+			BattleNetCharacter(out, me, type(friend) == "table" and not ns.IsSecret(friend) and friend.gameAccountInfo, tally)
 		end
 	end
 end
 
--- The friends list plus Battle.net friends playing here now, tidied for this realm (Mail.Tidy).
--- Empty when the client will not say.
+-- The friends list plus Battle.net friends who play here, tidied for this realm (Mail.Tidy).
+-- A Battle.net friend's character is only named while they are online, so each one seen is
+-- remembered and listed offline from then on. Empty when the client will not say.
 function Box.Friends()
 	local out = {}
 	local me = Box.Me()
+	local tally = { friends = 0, battleNet = 0, online = 0, otherGame = 0, otherSide = 0, noName = 0, here = 0 }
 	local count = ns.Number(Ask(Fn("C_FriendList", "GetNumFriends"))) or 0
 	local info = Fn("C_FriendList", "GetFriendInfoByIndex")
 	for i = 1, info and count or 0 do
@@ -113,8 +145,41 @@ function Box.Friends()
 			out[#out + 1] = { name = ns.String(f.name), level = ns.Number(f.level), online = ns.Known(f.connected) == true }
 		end
 	end
-	BattleNetFriends(out, me)
-	return ns.Mail.Tidy(out, me)
+	tally.friends = #out
+	local first = #out + 1
+	BattleNetFriends(out, me, tally)
+	local list = ns.Mail.Tidy(out, me)
+	-- Remember the Battle.net characters seen now; add the ones seen before who are away.
+	local seen = ns.db and ns.Mail.SeenFriends(me) or {}
+	local listed = {}
+	for _, person in ipairs(list) do
+		listed[person.name] = person
+	end
+	for i = first, #out do
+		for _, person in ipairs(ns.Mail.Tidy({ out[i] }, me)) do
+			seen[person.name] = { level = person.level }
+		end
+	end
+	for name, who in pairs(seen) do
+		if not listed[name] and name ~= me.name and name ~= me.full then
+			list[#list + 1] = { name = name, level = type(who) == "table" and who.level or nil, online = false }
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.online ~= b.online then
+			return a.online
+		end
+		return a.name < b.name
+	end)
+	-- What the game answered, once per change, for /gs log (numbers only).
+	local line = ("Friends: %d on the friends list; Battle.net %d friends, %d game accounts online, %d here, "
+		.. "%d other game, %d other side, %d unnamed; %d listed"):format(tally.friends, tally.battleNet, tally.online,
+		tally.here, tally.otherGame, tally.otherSide, tally.noName, #list)
+	if line ~= Box.friendsSaid then
+		Box.friendsSaid = line
+		ns.Log(line)
+	end
+	return list
 end
 
 -- Asks the server for a fresh guild roster (GUILD_ROSTER_UPDATE follows).

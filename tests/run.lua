@@ -1024,6 +1024,29 @@ test("favorites tab: the starred bank alt is listed there too, first", function(
 	eq(#P.People(), 0, "star off: gone again")
 end)
 
+test("friends tab: every game account of a Battle.net friend counts, and one seen is listed offline later", function()
+	local state = MailWorld()
+	state.friends = { { name = "Amy", level = 30, connected = false } }
+	state.bnFriends = {
+		{ gameAccountInfo = { isOnline = true, clientProgram = "App" }, accounts = {
+			{ isOnline = true, clientProgram = "App" },
+			{ isOnline = true, clientProgram = "WoW", characterName = "Pal", factionName = "Horde", characterLevel = 20 },
+		} },
+	}
+	local ns = Mock.Login(state)
+	local function Names()
+		local out = {}
+		for _, p in ipairs(ns.MailBox.Friends()) do
+			out[#out + 1] = p.name .. (p.online and "+" or "")
+		end
+		return table.concat(out, ",")
+	end
+	eq(Names(), "Pal+,Amy", "the WoW account behind the app is found; offline friends are listed")
+	ok(logHas(ns, "1 here"), "the log says what the game answered")
+	state.bnFriends = {}
+	eq(Names(), "Amy,Pal", "seen once: listed while away")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

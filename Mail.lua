@@ -16,6 +16,7 @@
 --   folded[kind] = true / false               kinds folded shut in the list (else the kind's default)
 --   hidden[kind] = true                       kinds taken off the list on the Mail settings page
 --   keep["Name-Realm" of the sender] = { [itemID] = n }  that character keeps n on hand
+--   friends[realm .. "-" .. faction] = { [name] = { level } }  Battle.net friends seen playing here
 --   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
 --   routes[realm .. "-" .. faction] = { [kind] = name, ["item:" .. id] = name }  what always goes to whom
 --   gold["Name-Realm" of the sender] = n      that character keeps n gold; the rest goes to the alt it mails
@@ -360,12 +361,13 @@ function Mail.DB()
 	local db = ns.db
 	if not db then
 		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {}, keep = {}, favs = {},
-			routes = {}, gold = {} }
+			routes = {}, gold = {}, friends = {} }
 	end
 	if type(db.mail) ~= "table" then
 		db.mail = {}
 	end
-	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep", "favs", "routes", "gold" }) do
+	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep", "favs", "routes", "gold",
+		"friends" }) do
 		if type(db.mail[key]) ~= "table" then
 			db.mail[key] = {}
 		end
@@ -440,6 +442,18 @@ end
 -- The key the bank alt is saved under: realm and faction ("?" without realm names).
 local function BankKey(me)
 	return (me.realm or "?") .. "-" .. (me.faction or "?")
+end
+
+-- Battle.net friends seen playing here, for this realm and faction: { [name] = { level } }. The
+-- game only names a Battle.net friend's character while they are online, so the names are kept
+-- to list them when they are not.
+function Mail.SeenFriends(me)
+	local seen = Mail.DB().friends
+	local key = BankKey(me)
+	if type(seen[key]) ~= "table" then
+		seen[key] = {}
+	end
+	return seen[key]
 end
 
 -- The key an item's route is saved under.

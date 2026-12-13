@@ -449,6 +449,16 @@ local function Install(state)
 		GetFriendAccountInfo = function(i)
 			return (state.bnFriends or {})[i]
 		end,
+		-- A friend's game accounts: friend.accounts when a test gives them, else none (the
+		-- addon then reads gameAccountInfo).
+		GetFriendNumGameAccounts = function(i)
+			local f = (state.bnFriends or {})[i]
+			return f and f.accounts and #f.accounts or 0
+		end,
+		GetFriendGameAccountInfo = function(i, j)
+			local f = (state.bnFriends or {})[i]
+			return f and f.accounts and f.accounts[j]
+		end,
 	}
 	_G.C_GuildInfo = { GuildRoster = function() end }
 	_G.GetNumGuildMembers = function()

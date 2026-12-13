@@ -34,8 +34,8 @@ local TAB_H, SEARCH_H, TO_H, NOTE_H, GAP = 22, 22, 20, 30, 6
 local CONFIRM_FOR = 4 -- seconds the Send button waits for its second click (not your own alt)
 local STAR = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
 local TABS = {
-	{ key = "alts", label = L["Alts"] },
 	{ key = "favs", label = L["Favorites"] },
+	{ key = "alts", label = L["Alts"] },
 	{ key = "friends", label = L["Friends"] },
 	{ key = "guild", label = L["Guild"] },
 }
@@ -82,7 +82,7 @@ function Panel.People()
 	if not state.search or state.search:gsub("%s", "") == "" then
 		return From(lists[state.tab] and state.tab or "alts")
 	end
-	-- Typing searches everyone at once: alts, then favorites, friends and guild, each name once.
+	-- Typing searches everyone at once: favorites, then alts, friends and guild, each name once.
 	local all, seen = {}, {}
 	for _, def in ipairs(TABS) do
 		for _, person in ipairs(From(def.key)) do
@@ -1067,7 +1067,11 @@ function Panel.Show()
 		if not state.to then
 			DefaultRecipient()
 		end
-		state.tab = state.toTab or "alts"
+		-- The tab the recipient was picked from; with nobody picked, Favorites when it has names.
+		state.tab = state.toTab or "favs"
+		if not state.toTab and #Panel.People() == 0 then
+			state.tab = "alts"
+		end
 		if not ns.RestorePoint(frame, "mailPoint") then
 			local mailbox = _G.MailFrame
 			frame:ClearAllPoints()
