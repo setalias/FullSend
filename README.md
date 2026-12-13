@@ -1,0 +1,29 @@
+# GetSent
+
+**Your loot, where it belongs.** GetSent sorts your bags by kind and mails it to your bank alt, friends or guild in one click, while keeping back anything a quest still needs.
+
+Built for **WoW: Forever**.
+Languages: English, Deutsch, Français, Español.
+
+## Features
+*   **One-click send.** Star a bank alt and it's picked every time.
+*   **Sorted by kind.** Herbs, ore, cloth, gems, recipes and more.
+*   **Routes.** Herbs to one alt, cloth to another, one Send.
+*   **Keep on hand.** Keep 20 of an item, mail the rest.
+*   **Keep gold.** Send everything over an amount you set.
+*   **Quest safe.** Keeps what a quest in your log still needs.
+*   **Remembers.** Your picks are saved for each recipient.
+*   **One search.** Alts, favorites, friends and guild at once.
+*   **Works with Postbox.** Opens right beside it.
+
+## Getting started
+1. Open a mailbox and click the Send Mail tab.
+2. Pick an alt and tick what to send.
+3. Press Send.
+
+Settings: open from the minimap button or type /gs.
+
+## Commands
+*   `/gs` opens settings
+*   `/gs mail` opens the mail list
+*   `/gs log` shows what was mailed

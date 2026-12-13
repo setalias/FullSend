@@ -1,0 +1,390 @@
+-- GetSent: shared namespace, saved settings, events, and the host of the bag scan.
+-- Nothing reads the game at file scope: setup waits for PLAYER_LOGIN.
+--
+-- The mail list (Mail.lua, MailBox.lua, MailPanel.lua) plans letters from a scan of the bags.
+-- The scan and its keep-or-sell knowledge come from BagsNasty's engine:
+--   * With BagsNasty installed and running, GetSent reads BagsNasty's own scan
+--     (BagsNastyAPI.Snapshot), so both agree and the bags are scanned once.
+--   * Without it, the copy in Libs/BagsNastyEngine runs here, unseen: no tooltips, no marks.
+--     It is an exact copy, synced from the BagsNasty repository and never edited here. This file
+--     gives it the helpers, saved table, events and scan scheduler BagsNasty's Core.lua gives it.
+-- QuestieDB is read at runtime when installed; none of its data is bundled.
+
+local ADDON, ns = ...
+local Kit = LibStub("ForeverKit-1")
+
+ns.ADDON = ADDON
+ns.TITLE = "GetSent"
+-- Translations: L[english] gives the client's language (Locales/*.lua fill it), or the
+-- English text itself.
+ns.L, ns.AddLocale = Kit.NewLocale()
+local L = ns.L
+ns.DB_VERSION = 1
+
+-- -------------------------------------------------------------------- helpers
+
+-- Shared with the kit (Libs/ForeverKit/Kit.lua), under the names the engine and the mail files
+-- use. A "secret" value the client may hand an addon counts as unknown.
+ns.IsSecret = Kit.IsSecret
+ns.Known = Kit.Known
+ns.Number = Kit.Number
+ns.String = Kit.String
+ns.EscapeText = Kit.EscapeText
+ns.StripColors = Kit.StripColors
+ns.PlainText = Kit.PlainText
+ns.InCombat = Kit.InCombat
+ns.Now = Kit.Now
+
+-- Where the addon's textures live.
+ns.MEDIA = "Interface\\AddOns\\GetSent\\media\\"
+ns.ICON = ns.MEDIA .. "icon"
+
+-- "|cffrrggbb" for a color given as { r, g, b } (0 to 1).
+function ns.ColorCode(c)
+	return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255)
+end
+
+-- How many entries a table has (any keys).
+function ns.Count(t)
+	local n = 0
+	for _ in pairs(t or {}) do
+		n = n + 1
+	end
+	return n
+end
+
+-- Puts a window back where it was left (ns.db[key]). Returns true when there was a saved place.
+function ns.RestorePoint(frame, key)
+	return Kit.RestorePoint(ns.db, frame, key)
+end
+
+-- The addon's version from the TOC, or "dev" in an unpackaged copy.
+function ns.Version()
+	return Kit.Version(ADDON)
+end
+
+-- Coins as text ("12g 3s 4c"), for the log.
+ns.Export = {}
+function ns.Export.Money(copper)
+	if type(copper) ~= "number" then
+		return "?"
+	end
+	local g = math.floor(copper / 10000)
+	local s = math.floor(copper / 100) % 100
+	local c = copper % 100
+	if g > 0 then
+		return ("%dg %ds %dc"):format(g, s, c)
+	elseif s > 0 then
+		return ("%ds %dc"):format(s, c)
+	end
+	return ("%dc"):format(c)
+end
+
+-- -------------------------------------------------------------------- chat and log
+
+local PREFIX = "|cffffd100GetSent:|r "
+
+-- A chat line with the GetSent prefix.
+function ns.Print(message)
+	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. message)
+end
+
+-- Adds a line to the log (/getsent log), newest last, account-wide. What was mailed and why a
+-- run stopped go here instead of chat.
+function ns.Log(message)
+	Kit.Log(ns.db, message)
+end
+
+-- Records an error in the log.
+function ns.Fault(text)
+	ns.lastError = text
+	ns.Log("Error: " .. tostring(text))
+end
+
+-- The engine's debug lines: not shown here.
+function ns.Debug() end
+
+-- -------------------------------------------------------------------- saved settings
+
+-- Every saved setting and its default. The last two are the engine's, at BagsNasty's defaults.
+local DEFAULTS = {
+	mailEnabled = true, -- the mail list as a whole (the power button in the settings menu)
+	mailOpen = true, -- open the mail list at the mailbox when there is something to mail
+	minimapHide = false,
+	outleveledThreshold = 10,
+	auction = true,
+}
+ns.DEFAULTS = DEFAULTS
+
+-- A deep copy of a saved value.
+local function Copy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for k, v in pairs(value) do
+		out[k] = Copy(v)
+	end
+	return out
+end
+
+-- What BagsNasty's built-in mail list (2.7.0 betas) saved, as a GetSent table: recipients,
+-- ticks, routes, favorites, the window's place, and which characters are yours. nil when
+-- BagsNasty saved nothing about mail.
+function ns.FromBagsNasty(bn)
+	if type(bn) ~= "table" or type(bn.mail) ~= "table" then
+		return nil
+	end
+	local out = { mail = Copy(bn.mail), mailPoint = Copy(bn.mailPoint), mailSize = Copy(bn.mailSize) }
+	if bn.mailOpen == false then
+		out.mailOpen = false
+	end
+	for key, record in pairs(type(bn.chars) == "table" and bn.chars or {}) do
+		if type(record) == "table" and type(record.who) == "table" then
+			out.chars = out.chars or {}
+			out.chars[key] = { who = Copy(record.who) }
+		end
+	end
+	return out
+end
+
+-- Fills in missing settings. The first time, what BagsNasty's mail list saved is brought over.
+-- A database from a newer or unknown format is set aside (kept under `previous`), so a bad file
+-- can never break loading.
+function ns.InitDB()
+	local db = GetSentDB
+	if type(db) ~= "table" then
+		db = ns.FromBagsNasty(BagsNastyDB) or {}
+		db.importedFromBagsNasty = next(db) ~= nil or nil
+	end
+	if db.version ~= nil and db.version ~= ns.DB_VERSION then
+		db = { previous = db }
+	end
+	db.version = ns.DB_VERSION
+	for key, value in pairs(DEFAULTS) do
+		if db[key] == nil or type(db[key]) ~= type(value) then
+			db[key] = value
+		end
+	end
+	if db.chars ~= nil and type(db.chars) ~= "table" then
+		db.chars = nil
+	end
+	GetSentDB = db
+	ns.db = db
+	return db
+end
+
+-- This character's saved record (who it is, for the Alts tab; the engine's bank copy), or nil
+-- before the first scan.
+function ns.CharRecord(key)
+	key = key or (ns.snapshot and ns.snapshot.characterKey)
+	if not key or not ns.db then
+		return nil
+	end
+	ns.db.chars = type(ns.db.chars) == "table" and ns.db.chars or {}
+	local chars = ns.db.chars
+	if chars[key] == nil then
+		-- Saved before the key carried the surname ("Name-?"): the record moves to the full key.
+		local old = (key:match("^([^%-]+)%-") or "") .. "-?"
+		if old ~= key and chars[old] ~= nil then
+			chars[key], chars[old] = chars[old], nil
+		end
+	end
+	chars[key] = type(chars[key]) == "table" and chars[key] or {}
+	return chars[key]
+end
+
+-- -------------------------------------------------------------------- events
+
+-- Game events. Several modules may listen to one; each handler runs under pcall.
+ns.On = Kit.NewEvents(function(text)
+	ns.Fault(text)
+end)
+
+-- Internal notifications between modules (not game events).
+local listeners = {}
+
+-- Calls fn(...) whenever a module sends message with ns.Notify.
+function ns.Listen(message, fn)
+	listeners[message] = listeners[message] or {}
+	table.insert(listeners[message], fn)
+end
+
+-- Tells every listener; each runs under pcall, so one failure cannot stop the others.
+function ns.Notify(message, ...)
+	for _, fn in ipairs(listeners[message] or {}) do
+		local ok, err = pcall(fn, ...)
+		if not ok then
+			ns.Fault(message .. ": " .. tostring(err))
+		end
+	end
+end
+
+-- -------------------------------------------------------------------- scans
+
+local SCAN_DELAY = 0.5 -- seconds; bag and quest events come in bursts
+
+local scanState = { queued = false, waitingForCombat = false, token = 0 }
+ns.scanState = scanState
+
+-- True when a running BagsNasty hands out its scan: GetSent then reads that one.
+function ns.BagsNastyScans()
+	local api = _G.BagsNastyAPI
+	return type(api) == "table" and type(api.Snapshot) == "function"
+end
+
+-- Scans the bags now (or takes BagsNasty's scan), unless the player is in combat: then after
+-- combat. Returns the snapshot.
+function ns.ScanNow()
+	if ns.InCombat() then
+		scanState.waitingForCombat = true
+		return nil
+	end
+	scanState.queued = false
+	scanState.waitingForCombat = false
+	local snapshot
+	if ns.BagsNastyScans() then
+		local ok, theirs = pcall(_G.BagsNastyAPI.Snapshot)
+		snapshot = ok and type(theirs) == "table" and theirs or nil
+		if not snapshot then
+			return ns.snapshot
+		end
+	else
+		snapshot = ns.Scanner.Build()
+		local ok, err = pcall(ns.Assess.Run, snapshot)
+		if not ok then
+			ns.Fault("assessment: " .. tostring(err))
+		end
+	end
+	ns.snapshot = snapshot
+	ns.Notify("SNAPSHOT_UPDATED", snapshot)
+	return snapshot
+end
+
+-- Asks for a scan soon. Many requests in a short burst become one scan.
+function ns.RequestScan()
+	if ns.InCombat() then
+		scanState.waitingForCombat = true
+		return
+	end
+	scanState.token = scanState.token + 1
+	local token = scanState.token
+	scanState.queued = true
+	C_Timer.After(SCAN_DELAY, function()
+		if token == scanState.token then
+			ns.ScanNow()
+		end
+	end)
+end
+
+-- Events that change what the player carries or what the quest log asks for.
+local RESCAN_EVENTS = {
+	"BAG_UPDATE_DELAYED",
+	"QUEST_LOG_UPDATE",
+	"QUEST_TURNED_IN",
+	"QUEST_REMOVED",
+	"PLAYER_LEVEL_UP",
+	"SKILL_LINES_CHANGED",
+	"PLAYERBANKSLOTS_CHANGED",
+}
+
+-- -------------------------------------------------------------------- commands
+
+-- The log as text, newest last.
+local function LogText()
+	local log = type(ns.db.log) == "table" and ns.db.log or {}
+	if #log == 0 then
+		return L["Nothing in the log yet."]
+	end
+	return table.concat(log, "\n")
+end
+
+local logWindow
+
+-- Every command, one line each, in the client's language.
+function ns.Help()
+	return {
+		L["/gs - open or close settings"],
+		L["/gs mail - open or close the mail list"],
+		L["/gs log - what was mailed, and why a run stopped"],
+	}
+end
+
+local COMMANDS = {
+	[""] = function()
+		ns.Settings.Toggle()
+	end,
+	mail = function()
+		if not ns.MailPanel.Enabled() then
+			ns.Print(L["GetSent is off. Turn it on with the power button in its settings."])
+			return
+		end
+		ns.MailPanel.Toggle()
+	end,
+	log = function()
+		logWindow = logWindow or Kit.NewTextWindow("GetSentLog")
+		logWindow:Show(L["GetSent log"], LogText())
+	end,
+	help = function()
+		for _, line in ipairs(ns.Help()) do
+			ns.Print(line)
+		end
+	end,
+}
+COMMANDS.options = COMMANDS[""]
+COMMANDS.settings = COMMANDS[""]
+COMMANDS.config = COMMANDS[""]
+ns.COMMANDS = COMMANDS
+
+SLASH_GETSENT1 = "/getsent"
+SLASH_GETSENT2 = "/gs"
+SlashCmdList.GETSENT = function(text)
+	local word = (type(text) == "string" and text or ""):lower():match("^%s*(%S*)")
+	local run = COMMANDS[word] or COMMANDS.help
+	local ok, err = pcall(run)
+	if not ok then
+		ns.Fault("command: " .. tostring(err))
+	end
+end
+
+-- -------------------------------------------------------------------- login
+
+ns.On("PLAYER_LOGIN", function()
+	ns.InitDB()
+	for _, module in ipairs({ ns.Settings, ns.MailBox, ns.MailPanel }) do
+		local ok, err = pcall(module.Setup)
+		if not ok then
+			ns.Fault("setup: " .. tostring(err))
+		end
+	end
+	for _, event in ipairs(RESCAN_EVENTS) do
+		ns.On(event, function()
+			ns.RequestScan()
+		end)
+	end
+	-- An item the client had not loaded yet has arrived: rescan when the last scan waited on it.
+	ns.On("GET_ITEM_INFO_RECEIVED", function(_, itemID)
+		local snap = ns.snapshot
+		if snap and snap.waiting and itemID and snap.waiting[itemID] then
+			ns.RequestScan()
+		end
+	end)
+	-- The bank can only be read while its window is open.
+	ns.On("BANKFRAME_OPENED", function()
+		ns.bankOpen = true
+		ns.RequestScan()
+	end)
+	ns.On("BANKFRAME_CLOSED", function()
+		ns.bankOpen = false
+	end)
+	ns.On("PLAYER_REGEN_ENABLED", function()
+		if scanState.waitingForCombat then
+			scanState.waitingForCombat = false
+			ns.RequestScan()
+		end
+	end)
+	if not ns.BagsNastyScans() then
+		ns.Notify("LOGIN") -- the engine's own modules start (quest data, what was learned)
+	end
+	ns.RequestScan()
+end)

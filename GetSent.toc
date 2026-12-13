@@ -1,0 +1,44 @@
+## Interface: 16001
+## Title: GetSent
+## Notes: Mail your loot to your bank alt in one click. Never sends what a quest still needs. /gs
+## Notes-deDE: Schick deine Beute mit einem Klick an deinen Bank-Twink. Was eine Quest noch braucht, bleibt hier. /gs
+## Notes-frFR: Envoyez votre butin à votre reroll banque en un clic. Ce qu'une quête demande encore reste avec vous. /gs
+## Notes-esES: Envía tu botín a tu alter banco con un clic. Lo que una misión aún necesita se queda contigo. /gs
+## Notes-esMX: Envía tu botín a tu alter banco con un clic. Lo que una misión aún necesita se queda contigo. /gs
+## Author: rooster808
+## Version: @project-version@
+## Category: Mail
+## Category-deDE: Post
+## Category-frFR: Courrier
+## Category-esES: Correo
+## Category-esMX: Correo
+## X-Curse-Project-ID: 1871672
+## X-Localizations: enUS, deDE, frFR, esES, esMX
+## IconTexture: Interface\AddOns\GetSent\media\icon
+## OptionalDeps: QuestieDB, Auctionator, BagsNasty, Postbox
+## SavedVariables: GetSentDB
+
+Libs\LibStub\LibStub.lua
+Libs\ForeverKit\Kit.lua
+Libs\ForeverKit\Items.lua
+Libs\ForeverKit\Settings.lua
+Libs\ForeverKit\Panel.lua
+Libs\ForeverKit\TextWindow.lua
+Libs\ForeverKit\Minimap.lua
+Core.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Libs\BagsNastyEngine\Compat.lua
+Libs\BagsNastyEngine\Scanner.lua
+Libs\BagsNastyEngine\ItemData.lua
+Libs\BagsNastyEngine\QuestData.lua
+Libs\BagsNastyEngine\Learn.lua
+Libs\BagsNastyEngine\HandData.lua
+Libs\BagsNastyEngine\Engine.lua
+Libs\BagsNastyEngine\Assess.lua
+Libs\BagsNastyEngine\Marks.lua
+Mail.lua
+MailBox.lua
+MailPanel.lua
+Settings.lua
