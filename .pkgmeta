@@ -12,6 +12,7 @@ required-dependencies:
 
 ignore:
   - README.md
+  - CONTRIBUTING.md
   - tests
   - tools
   - media/banner.png
