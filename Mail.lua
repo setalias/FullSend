@@ -557,6 +557,22 @@ function Mail.Complete(name, me)
 	return type(name) == "string" and name ~= "" and (me.realm ~= nil or name:find(" ", 1, true) ~= nil)
 end
 
+-- A name typed into the search box, as mail wants it ("cora nerr" -> "Cora Nerr"), or nil when it
+-- is not a whole name (Mail.Complete) or holds anything but letters.
+function Mail.Typed(text, me)
+	text = type(text) == "string" and text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ") or ""
+	if text == "" or text:find("[%d%p]") or not Mail.Complete(text, me) then
+		return nil
+	end
+	local _, spaces = text:gsub(" ", "")
+	if spaces > 1 or (me.realm ~= nil and spaces > 0) then
+		return nil
+	end
+	return (text:gsub("(%S)(%S*)", function(first, rest)
+		return first:upper() .. rest:lower()
+	end))
+end
+
 -- The key a recipient's choices are saved under: "Name-Realm", on Forever "First-Surname".
 function Mail.RecipientKey(name, me)
 	if me.realm == nil then

@@ -1047,6 +1047,28 @@ test("friends tab: every game account of a Battle.net friend counts, and one see
 	eq(Names(), "Amy,Pal", "seen once: listed while away")
 end)
 
+test("search: a full name nobody lists can still be picked and starred (Forever names)", function()
+	local state = Mock.DefaultState()
+	state.noRealm = true
+	state.name, state.surname = "Rated", "Hex"
+	local ns = Mock.Login(state)
+	local me = ns.MailBox.Me()
+	eq(ns.Mail.Typed("  cora   nerr ", me), "Cora Nerr")
+	eq(ns.Mail.Typed("cora", me), nil, "a first name alone is not an address here")
+	eq(ns.Mail.Typed("cora nerr 2", me), nil)
+	local P = ns.MailPanel
+	P.Show()
+	P.state.search = "cora nerr"
+	local list = P.People()
+	eq(#list, 1)
+	eq(list[1].name, "Cora Nerr")
+	P.PickFirst()
+	eq(P.state.to, "Cora Nerr", "Enter picks the typed name")
+	P.FavClick(list[1])
+	P.state.search, P.state.tab = nil, "favs"
+	eq(P.People()[1].name, "Cora Nerr", "and a star keeps it on Favorites")
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then
 	os.exit(1)

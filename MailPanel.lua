@@ -92,7 +92,17 @@ function Panel.People()
 			end
 		end
 	end
-	return ns.Mail.Filter(all, state.search)
+	local found = ns.Mail.Filter(all, state.search)
+	if #found == 0 then
+		-- Nobody listed matches: a full name typed out can still get mail, and a star keeps it
+		-- on Favorites. (The game does not name a Battle.net friend's character while they are
+		-- away, so this is how such a friend is reached.)
+		local typed = ns.Mail.Typed(state.search, Box.Me())
+		if typed then
+			found[1] = { name = typed, tab = "favs", typed = true }
+		end
+	end
+	return found
 end
 
 -- Enter in the search box: the first name found gets the mail.
@@ -630,7 +640,7 @@ local function RenderPeople()
 		elseif state.tab == "favs" then
 			empty = L["No favorites yet. Star a friend or a guild member."]
 		elseif state.tab == "friends" then
-			empty = L["No friends to show. Battle.net friends appear while they play here."]
+			empty = L["None of your friends is in this game on your side right now. The game only names a Battle.net friend's character while they play here; once seen, they stay listed. To mail anyone now, type their full name in Search."] -- luacheck: no max line length
 		else
 			empty = L["No guild members to show."]
 		end
