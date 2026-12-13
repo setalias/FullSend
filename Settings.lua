@@ -35,6 +35,15 @@ local function BuildMail(page)
 		ns.db.minimapHide = not v
 		Settings.UpdateMinimap()
 	end)
+	-- Only with EllesmereUI or NaowhForever installed: their mail helpers open where the list does.
+	local others = ns.Others.Present()
+	if #others > 0 then
+		page:Toggle("takeOver", (L["Turn off %s"]):format(table.concat(others, ", ")),
+			L["It opens where the mail list does. Untick to bring it back."], function()
+				ns.Others.Apply()
+				Redraw()
+			end)
+	end
 	page:Text(L["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."]) -- luacheck: no max line length
 	page:Text(L["With one of your alts picked, the Gold line sends your spare gold along. Click it and type how much to keep."]) -- luacheck: no max line length
 	page:Text(L["Right-click an item in the mail list to keep some of it on hand. Only what you carry over that number is mailed."]) -- luacheck: no max line length
@@ -71,6 +80,7 @@ local PAGES = {
 			if not on then
 				ns.MailPanel.Hide()
 			end
+			ns.Others.Apply() -- off: the other addons' mail helpers come back; on: they make way again
 		end,
 	} },
 	{ key = "mail", label = L["Mail list"], subtitle = L["The mail list, and the kinds of things it offers."],

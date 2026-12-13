@@ -15,6 +15,8 @@ First release. The mail list that began inside BagsNasty, now an addon of its ow
 - Your ticks are remembered for each recipient.
 - One search box across alts, favorites, friends and guild.
 - Opens beside Postbox when you use it.
+- Makes room at the mailbox: EllesmereUI's Alt List and NaowhForever's mail buttons open where the mail list does, so GetSent turns them off once and says so. A setting brings them back.
+- When the game asks you to confirm a letter, the run waits for your answer.
 - A power button in settings turns the whole list off.
 - German, French and Spanish.
 - If you used the mail list in a BagsNasty 2.7.0 beta, your bank alt, ticks, routes and favorites come over the first time GetSent runs.
