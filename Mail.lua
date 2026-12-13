@@ -592,7 +592,7 @@ function Mail.SplitKey(key)
 	return name, realm
 end
 
--- Your other characters on this realm who ran GetSent, the bank alt first, then A to Z.
+-- Your other characters on this realm who ran FullSend, the bank alt first, then A to Z.
 -- chars: db.chars; me: { name, realm, faction, key }. Where the client does not name the realm (keys
 -- read "Name-?", me.realm is nil), every saved character counts as being on it. A character of the other
 -- faction is left out;

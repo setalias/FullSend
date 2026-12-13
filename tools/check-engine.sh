@@ -19,7 +19,7 @@ for f in Compat.lua Scanner.lua ItemData.lua QuestData.lua Learn.lua HandData.lu
   [ -f "Libs/BagsNastyEngine/$f" ] || { echo "missing Libs/BagsNastyEngine/$f" >&2; status=1; }
 done
 if [ "$status" -ne 0 ]; then
-  echo "Libs/BagsNastyEngine differs from bagsnasty $SHA: run tools/sync-to-packyerbags.sh ../getsent in bagsnasty" >&2
+  echo "Libs/BagsNastyEngine differs from bagsnasty $SHA: run tools/sync-to-packyerbags.sh ../fullsend in bagsnasty" >&2
   exit 1
 fi
 echo "check-engine: Libs/BagsNastyEngine matches bagsnasty ${SHA}"

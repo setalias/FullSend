@@ -1,5 +1,5 @@
--- GetSent's settings window (the kit's), its minimap button and its place in the other Forever
--- addons' switcher. One heading, "GetSent", with a power button that turns the mail list off.
+-- FullSend's settings window (the kit's), its minimap button and its place in the other Forever
+-- addons' switcher. One heading, "FullSend", with a power button that turns the mail list off.
 
 local _, ns = ...
 local L = ns.L
@@ -71,7 +71,7 @@ local function BuildHelp(page)
 end
 
 local PAGES = {
-	{ group = "GetSent", power = {
+	{ group = "FullSend", power = {
 		get = function()
 			return ns.db.mailEnabled ~= false
 		end,
@@ -96,7 +96,7 @@ local win -- the kit window, made on first use
 function Settings.Window()
 	if not win then
 		win = Kit.NewSettings({
-			name = "GetSentSettings",
+			name = "FullSendSettings",
 			db = function()
 				return ns.db
 			end,
@@ -105,7 +105,7 @@ function Settings.Window()
 			pages = PAGES,
 			onError = ns.Fault,
 			version = Kit.Version(ns.ADDON),
-			suite = "GetSent",
+			suite = "FullSend",
 		})
 		Settings.pages = win.pages -- for tests
 	end
@@ -135,7 +135,7 @@ end
 
 -- The minimap tooltip.
 local function FillTooltip(tooltip)
-	tooltip:AddLine("GetSent")
+	tooltip:AddLine("FullSend")
 	tooltip:AddLine(L["Left-click: settings"], 0.7, 0.7, 0.7)
 	tooltip:AddLine(L["Right-click: the mail list"], 0.7, 0.7, 0.7)
 end
@@ -161,13 +161,13 @@ function Settings.Setup()
 	if Kit.IsBlocked() then
 		return
 	end
-	Kit.RegisterSuite({ key = "GetSent", title = "GetSent", icon = ns.ICON, open = function()
+	Kit.RegisterSuite({ key = "FullSend", title = "FullSend", icon = ns.ICON, open = function()
 		Settings.Open()
 	end, window = function()
 		return Settings.Window()
 	end })
 	Settings.minimap = Kit.NewMinimapButton({
-		name = "GetSent",
+		name = "FullSend",
 		icon = ns.ICON,
 		db = function()
 			return ns.db

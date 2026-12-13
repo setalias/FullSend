@@ -1,6 +1,6 @@
 # Third-party notices
 
-GetSent's own code is all rights reserved (see `LICENSE`). It contains or adapts the following.
+FullSend's own code is all rights reserved (see `LICENSE`). It contains or adapts the following.
 
 ## LibStub
 
@@ -57,5 +57,5 @@ https://github.com/Gethe/wow-ui-source (branch `forever`).
 ## Read at runtime, not bundled
 
 **QuestieDB** (quest data, to know what a quest still needs), **Auctionator** (auction prices)
-and **BagsNasty** (its own scan of your bags, when it runs) are optional. GetSent reads them through their public APIs when they
+and **BagsNasty** (its own scan of your bags, when it runs) are optional. FullSend reads them through their public APIs when they
 are installed and includes none of their code or data.

@@ -5,15 +5,17 @@ exclude_files = { "tools/**", ".luacheckrc", "Libs/LibStub/**", "Libs/BagsNastyE
 
 -- Globals the addon defines.
 globals = {
-	"GetSentDB",
-	"SLASH_GETSENT1",
-	"SLASH_GETSENT2",
+	"FullSendDB",
+	"SLASH_FULLSEND1",
+	"SLASH_FULLSEND2",
+	"SLASH_FULLSEND3",
+	"SLASH_FULLSEND4",
 	"SlashCmdList",
 }
 
 -- Game API the addon reads.
 read_globals = {
-	-- Read once, on GetSent's first run, to bring over what BagsNasty's mail list saved.
+	-- Read once, on FullSend's first run, to bring over what BagsNasty's mail list saved.
 	"BagsNastyDB",
 	"GetLocale",
 	"UnitFullName",

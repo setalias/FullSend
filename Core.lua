@@ -1,9 +1,9 @@
--- GetSent: shared namespace, saved settings, events, and the host of the bag scan.
+-- FullSend: shared namespace, saved settings, events, and the host of the bag scan.
 -- Nothing reads the game at file scope: setup waits for PLAYER_LOGIN.
 --
 -- The mail list (Mail.lua, MailBox.lua, MailPanel.lua) plans letters from a scan of the bags.
 -- The scan and its keep-or-sell knowledge come from BagsNasty's engine:
---   * With BagsNasty installed and running, GetSent reads BagsNasty's own scan
+--   * With BagsNasty installed and running, FullSend reads BagsNasty's own scan
 --     (BagsNastyAPI.Snapshot), so both agree and the bags are scanned once.
 --   * Without it, the copy in Libs/BagsNastyEngine runs here, unseen: no tooltips, no marks.
 --     It is an exact copy, synced from the BagsNasty repository and never edited here. This file
@@ -14,7 +14,7 @@ local ADDON, ns = ...
 local Kit = LibStub("ForeverKit-1")
 
 ns.ADDON = ADDON
-ns.TITLE = "GetSent"
+ns.TITLE = "FullSend"
 -- Translations: L[english] gives the client's language (Locales/*.lua fill it), or the
 -- English text itself.
 ns.L, ns.AddLocale = Kit.NewLocale()
@@ -36,9 +36,9 @@ ns.InCombat = Kit.InCombat
 ns.Now = Kit.Now
 
 -- Where the addon's textures live.
-ns.MEDIA = "Interface\\AddOns\\GetSent\\media\\"
+ns.MEDIA = "Interface\\AddOns\\FullSend\\media\\"
 -- The addon's painted icon where the kit has one, else the addon's own art.
-ns.ICON = (Kit.BadgeIcon and Kit.BadgeIcon("GetSent")) or (ns.MEDIA .. "icon")
+ns.ICON = (Kit.BadgeIcon and Kit.BadgeIcon("FullSend")) or (ns.MEDIA .. "icon")
 
 -- "|cffrrggbb" for a color given as { r, g, b } (0 to 1).
 function ns.ColorCode(c)
@@ -83,14 +83,14 @@ end
 
 -- -------------------------------------------------------------------- chat and log
 
-local PREFIX = "|cffffd100GetSent:|r "
+local PREFIX = "|cffffd100FullSend:|r "
 
--- A chat line with the GetSent prefix.
+-- A chat line with the FullSend prefix.
 function ns.Print(message)
 	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. message)
 end
 
--- Adds a line to the log (/getsent log), newest last, account-wide. What was mailed and why a
+-- Adds a line to the log (/fullsend log), newest last, account-wide. What was mailed and why a
 -- run stopped go here instead of chat.
 function ns.Log(message)
 	Kit.Log(ns.db, message)
@@ -130,7 +130,7 @@ local function Copy(value)
 	return out
 end
 
--- What BagsNasty's built-in mail list (2.7.0 betas) saved, as a GetSent table: recipients,
+-- What BagsNasty's built-in mail list (2.7.0 betas) saved, as a FullSend table: recipients,
 -- ticks, routes, favorites, the window's place, and which characters are yours. nil when
 -- BagsNasty saved nothing about mail.
 function ns.FromBagsNasty(bn)
@@ -172,10 +172,10 @@ local function MailEmpty(mail)
 	return type(mail) ~= "table" or Hollow(mail)
 end
 
--- Brings over what BagsNasty's mail list saved, once, and only while GetSent itself has nothing
+-- Brings over what BagsNasty's mail list saved, once, and only while FullSend itself has nothing
 -- saved about mail: on the very first run, or later when BagsNasty was off (its saved table is
--- only readable while it is enabled) the first time GetSent ran. Never overwrites the player's
--- own GetSent picks. Returns true when something came over.
+-- only readable while it is enabled) the first time FullSend ran. Never overwrites the player's
+-- own FullSend picks. Returns true when something came over.
 function ns.ImportFromBagsNasty(db)
 	if db.importedFromBagsNasty or not MailEmpty(db.mail) then
 		return false
@@ -209,9 +209,13 @@ end
 -- (ns.ImportFromBagsNasty). A database from a newer or unknown format is set aside (kept under
 -- `previous`), so a bad file can never break loading.
 function ns.InitDB()
-	local db = GetSentDB
+	local db = FullSendDB
 	if type(db) ~= "table" then
-		db = {}
+		-- The addon's first name was GetSent. Its saved table can only be read while that old
+		-- copy is still installed and enabled: everything in it comes over, once.
+		local old = _G.GetSentDB
+		db = type(old) == "table" and Copy(old) or {}
+		db.fromGetSent = type(old) == "table" or nil
 	end
 	if db.version ~= nil and db.version ~= ns.DB_VERSION then
 		db = { previous = db }
@@ -226,7 +230,7 @@ function ns.InitDB()
 			db[key] = value
 		end
 	end
-	GetSentDB = db
+	FullSendDB = db
 	ns.db = db
 	return db
 end
@@ -284,7 +288,7 @@ local SCAN_DELAY = 0.5 -- seconds; bag and quest events come in bursts
 local scanState = { queued = false, waitingForCombat = false, token = 0 }
 ns.scanState = scanState
 
--- True when a running BagsNasty hands out its scan: GetSent then reads that one.
+-- True when a running BagsNasty hands out its scan: FullSend then reads that one.
 function ns.BagsNastyScans()
 	local api = _G.BagsNastyAPI
 	return type(api) == "table" and type(api.Snapshot) == "function"
@@ -361,9 +365,9 @@ local logWindow
 -- Every command, one line each, in the client's language.
 function ns.Help()
 	return {
-		L["/gs - open or close settings"],
-		L["/gs mail - open or close the mail list"],
-		L["/gs log - what was mailed, and why a run stopped"],
+		L["/fs - open or close settings"],
+		L["/fs mail - open or close the mail list"],
+		L["/fs log - what was mailed, and why a run stopped"],
 	}
 end
 
@@ -373,14 +377,14 @@ local COMMANDS = {
 	end,
 	mail = function()
 		if not ns.MailPanel.Enabled() then
-			ns.Print(L["GetSent is off. Turn it on with the power button in its settings."])
+			ns.Print(L["FullSend is off. Turn it on with the power button in its settings."])
 			return
 		end
 		ns.MailPanel.Toggle()
 	end,
 	log = function()
-		logWindow = logWindow or Kit.NewTextWindow("GetSentLog")
-		logWindow:Show(L["GetSent log"], LogText())
+		logWindow = logWindow or Kit.NewTextWindow("FullSendLog")
+		logWindow:Show(L["FullSend log"], LogText())
 	end,
 	help = function()
 		for _, line in ipairs(ns.Help()) do
@@ -393,9 +397,32 @@ COMMANDS.settings = COMMANDS[""]
 COMMANDS.config = COMMANDS[""]
 ns.COMMANDS = COMMANDS
 
-SLASH_GETSENT1 = "/getsent"
-SLASH_GETSENT2 = "/gs"
-SlashCmdList.GETSENT = function(text)
+-- True when the old copy under the addon's first name, GetSent, is loaded as well. FullSend
+-- then takes its settings, switches it off for the next login and waits: two mail lists at one
+-- mailbox would both try to send.
+function ns.OldCopyRuns()
+	local loaded = _G.C_AddOns and _G.C_AddOns.IsAddOnLoaded
+	if type(loaded) ~= "function" then
+		return false
+	end
+	local ok, yes = pcall(loaded, "GetSent")
+	return ok and ns.Known(yes) == true
+end
+
+-- Tells the player how to finish the move from GetSent (one chat line, only in that case).
+local function SayMoved()
+	ns.Print(L["FullSend is the new name of GetSent. Your settings came over. Type /reload to finish, then delete the old GetSent folder."]) -- luacheck: no max line length
+end
+
+SLASH_FULLSEND1 = "/fullsend"
+SLASH_FULLSEND2 = "/fs"
+SLASH_FULLSEND3 = "/gs" -- the commands of the addon's first name still work
+SLASH_FULLSEND4 = "/getsent"
+SlashCmdList.FULLSEND = function(text)
+	if ns.waiting then
+		SayMoved()
+		return
+	end
 	local word = (type(text) == "string" and text or ""):lower():match("^%s*(%S*)")
 	local run = COMMANDS[word] or COMMANDS.help
 	local ok, err = pcall(run)
@@ -408,6 +435,16 @@ end
 
 ns.On("PLAYER_LOGIN", function()
 	ns.InitDB()
+	if ns.OldCopyRuns() then
+		local disable = _G.C_AddOns and _G.C_AddOns.DisableAddOn
+		if type(disable) == "function" then
+			pcall(disable, "GetSent")
+		end
+		ns.waiting = true
+		ns.Log("GetSent (the old name) is installed too: settings taken over, GetSent switched off for the next login.")
+		SayMoved()
+		return
+	end
 	for _, module in ipairs({ ns.Settings, ns.MailBox, ns.Others, ns.MailPanel }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
