@@ -76,7 +76,7 @@ ns.AddLocale("esES", {
 	["Quest items, and anything you may still need."] = "Objetos de misión y todo lo que aún puedas necesitar.",
 	["Recipes"] = "Recetas",
 	["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."] = "Haz clic derecho en una sección para enviarla siempre al personaje elegido arriba. Mayús + clic derecho hace lo mismo con un solo objeto. Un solo envío manda a cada uno su parte.",
-	["Right-click an item in the mail list and type a number to keep that many on hand. Click the word keep to send that many instead."] = "Haz clic derecho en un objeto de la lista de correo y escribe un número para guardar esa cantidad contigo. Haz clic en la palabra guardar para enviar esa cantidad en su lugar.",
+	["Right-click an item in the mail list and type a number. Pick keep to hold that many on hand, or send to mail that many."] = "Haz clic derecho en un objeto de la lista de correo y escribe un número. Elige guardar para conservar esa cantidad contigo, o enviar para mandar esa cantidad.",
 	["Right-click: the mail list"] = "Clic derecho: la lista de correo",
 	["Search"] = "Buscar",
 	["Send next letter (%d of %d)"] = "Enviar la siguiente carta (%d de %d)",

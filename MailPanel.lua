@@ -208,19 +208,20 @@ function Panel.SetGold(n)
 	Panel.Refresh()
 end
 
--- A right-click on an item: its row shows a box for its number, and the word beside it says
--- what the number means: keep (that many stay on hand) or send (that many go). mode picks the
--- word; without it, the one the item's saved number has.
+-- A right-click on an item: its row shows a box for its number and the two words keep and send
+-- beside it. The gold one says what the number means: keep (that many stay on hand) or send
+-- (that many go). mode picks the word; without it, the one the item's saved number has.
 function Panel.EditKeep(itemID, mode)
 	state.keeping = itemID
 	state.keepMode = mode or (itemID ~= "gold" and Panel.Send()[itemID] and "send") or "keep"
 	Panel.Refresh()
 end
 
--- A click on the word beside the number box (or Tab in the box): keep becomes send, send keep.
-function Panel.SwitchMode()
+-- A click on keep or send beside the number box picks that word. Without a word (Tab in the
+-- box): the other one.
+function Panel.SwitchMode(mode)
 	if state.keeping and state.keeping ~= "gold" then
-		state.keepMode = state.keepMode == "send" and "keep" or "send"
+		state.keepMode = mode or (state.keepMode == "send" and "keep" or "send")
 		Panel.Refresh()
 	end
 end
@@ -1031,7 +1032,7 @@ local function RenderItems(plan)
 				row.aside:SetText(aside)
 				if state.keeping == item.itemID and not keepRow then
 					keepRow = row
-					row.aside:SetText("") -- the word is the button beside the box (frame.mode)
+					row.aside:SetText("") -- the words are the buttons beside the box (frame.words)
 				end
 			end
 		end
@@ -1040,17 +1041,25 @@ local function RenderItems(plan)
 		frame.items.rows[j]:Hide()
 		frame.items.rows[j].itemID, frame.items.rows[j].groupKey, frame.items.rows[j].kind = nil, nil, nil
 	end
-	local box, word = frame.keepBox, frame.mode
-	word:SetShown(keepRow ~= nil and state.keeping ~= "gold")
+	local box, words = frame.keepBox, frame.words
+	words.keep:SetShown(keepRow ~= nil and state.keeping ~= "gold")
+	words.send:SetShown(keepRow ~= nil and state.keeping ~= "gold")
 	if keepRow then
 		box:SetParent(keepRow)
 		box:ClearAllPoints()
 		box:SetPoint("RIGHT", keepRow, "RIGHT", -4, 0)
-		word:SetParent(keepRow)
-		word:ClearAllPoints()
-		word:SetPoint("RIGHT", keepRow, "RIGHT", -52, 0)
-		word.label:SetText(state.keepMode == "send" and L["send"] or L["keep"])
-		word:SetWidth(math.ceil(word.label:GetStringWidth() or 30) + 8)
+		-- keep, then send, then the box. The one in use is gold, the other dim.
+		local at = -50
+		for _, mode in ipairs({ "send", "keep" }) do
+			local word = words[mode]
+			local color = ((state.keepMode or "keep") == mode) and C.gold or C.dim
+			word:SetParent(keepRow)
+			word:ClearAllPoints()
+			word:SetPoint("RIGHT", keepRow, "RIGHT", at, 0)
+			word.label:SetTextColor(color[1], color[2], color[3])
+			word:SetWidth(math.ceil(word.label:GetStringWidth() or 30) + 8)
+			at = at - (word:GetWidth() or 38)
+		end
 		if not box:IsShown() then
 			local now = state.keepMode == "send" and Panel.Send()[state.keeping] or Panel.Keep()[state.keeping]
 			if state.keeping == "gold" then
@@ -1159,20 +1168,28 @@ local function BuildFrame()
 			Panel.SetKeep(state.keeping, tonumber(self:GetText() or ""), state.keepMode)
 		end
 	end)
-	-- The word beside the box: keep or send. A click (or Tab in the box) switches it.
-	local word = CreateFrame("Button", nil, body)
-	word:SetSize(40, ROW - 2)
-	word.label = Kit.Text(word, 10, C.gold)
-	word.label:SetPoint("RIGHT", -2, 0)
-	word:SetScript("OnClick", function()
-		Panel.SwitchMode()
-		keep:SetFocus()
-	end)
-	word:Hide()
-	frame.mode = word
+	-- The two words beside the box, keep and send: the gold one is in use, a click picks the
+	-- other (so does Tab in the box). Once the number is saved the row shows only that one.
+	local words = {}
+	for mode, text in pairs({ keep = L["keep"], send = L["send"] }) do
+		local word = CreateFrame("Button", nil, body)
+		word:SetSize(38, ROW - 2)
+		word.label = Kit.Text(word, 10, C.dim)
+		word.label:SetPoint("CENTER")
+		word.label:SetText(text)
+		word:SetScript("OnClick", function()
+			Panel.SwitchMode(mode)
+			keep:SetFocus()
+		end)
+		word:Hide()
+		words[mode] = word
+	end
+	frame.words = words
 	local function Leave()
-		if word:IsShown() and word:IsMouseOver() == true then
-			return -- the click on the word comes next
+		for _, word in pairs(words) do
+			if word:IsShown() and word:IsMouseOver() == true then
+				return -- the click on the word comes next
+			end
 		end
 		if state.keeping then
 			state.keeping, state.keepMode = nil, nil

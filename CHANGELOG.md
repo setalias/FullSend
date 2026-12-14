@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- Send a set number: right-click an item, click the word keep so it reads send, and type how many go. Keep on hand still works as before.
+- Send a set number: right-click an item, pick send beside the number box, and type how many go. Keep on hand still works as before.
 
 ### Changed
 - What you select is remembered for each character, not for the whole account. Each character starts from what is saved now.
