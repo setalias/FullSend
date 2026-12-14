@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- What's being sent: click the line above the Send button to open a small window that lists only what goes in the mail. It updates as you tick and untick, and stays open or closed the way you left it.
+
 ## 1.0.1
 
 - New name: GetSent is now FullSend. Type `/fs` (the old `/gs` still works). If the old GetSent folder is still installed, your settings come over at the next login and FullSend asks for one `/reload`.

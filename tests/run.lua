@@ -600,6 +600,46 @@ test("mail panel: bank alt picked, Send mails letters one by one and logs it", f
 	ok(not chatHas("Mailed"), "nothing in chat")
 end)
 
+test("what's being sent: lists only what goes, follows the ticks, remembers open or closed", function()
+	local state = MailWorld()
+	local ns = Mock.Login(state)
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
+	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	eq(P.GoingOpen(), false, "closed until asked for")
+	local plan = P.Plan()
+	local going = P.Going(plan)
+	local stacks = 0
+	for _, cat in ipairs(plan.categories) do
+		for _, row in ipairs(cat.rows) do
+			if row.stacks > 0 and cat.state ~= "none" and not row.skipped then
+				stacks = stacks + row.stacks
+			end
+		end
+	end
+	eq(stacks, plan.stacks, "the rows listed are the stacks that go")
+	ok(#going > 0, "something goes")
+	local first = going[1]
+	P.ToggleGoing()
+	eq(ns.db.mailGoing, true, "saved open")
+	P.ToggleRow(first.itemID) -- don't send
+	for _, entry in ipairs(P.Going(P.Plan())) do
+		ok(entry.itemID ~= first.itemID, "an item taken out leaves the list")
+	end
+	eq(#P.Going(P.Plan()), #going - 1)
+	P.ToggleRow(first.itemID)
+	eq(#P.Going(P.Plan()), #going, "and comes back when ticked again")
+	P.SetGold(0)
+	eq(P.Going(P.Plan())[1].gold, P.SpareGold() > 0 or nil, "spare gold leads the list")
+	P.Hide()
+	P.Show()
+	eq(P.GoingOpen(), true, "still open the next time")
+	P.ToggleGoing()
+	eq(ns.db.mailGoing, false, "saved closed")
+end)
+
 test("mail: a friend needs a second click; a refused letter and a closed mailbox stop the run", function()
 	local state = MailWorld()
 	state.friends = { { name = "Amy", level = 30, connected = true } }
