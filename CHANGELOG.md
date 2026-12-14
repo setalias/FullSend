@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 ### Added
 - Send a set number: right-click an item, pick send beside the number box, and type how many go. The Gold line has the same choice. Keep on hand still works as before.
