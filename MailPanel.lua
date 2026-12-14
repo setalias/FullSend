@@ -10,7 +10,7 @@
 -- on an item marks it "don't send" or picks it alone out of an unticked kind, and that is
 -- remembered for the recipient. A right-click on an item asks how many of it this character
 -- keeps on hand: only what is over that number goes. The footer's button sends,
--- one letter of twelve after another. The words in the note line above it open a small window
+-- one letter of twelve after another. The List link beside it opens a small window
 -- at the list's side that lists only what goes (remembered open or closed).
 --
 -- What is listed and what is held back is Mail.lua's call; reading people and sending is
@@ -455,9 +455,30 @@ function Panel.NoteText(plan)
 	return text
 end
 
+-- True when the note line has news: a run's progress, how the last run ended, or another addon's
+-- helper just turned off. Otherwise the line is not shown and the list takes its room.
+function Panel.NoteShown(plan)
+	if ns.MailBox.Job() or ns.Others.note then
+		return true
+	end
+	local last = ns.MailBox.last
+	return last ~= nil and ((plan.allStacks or plan.stacks) == 0 or last.stopped == true)
+end
+
+-- How much goes, for the foot of the "what's being sent" window.
+function Panel.CountText(plan)
+	local stacks, letters = plan.allStacks or plan.stacks, plan.allLetters or plan.letters
+	if stacks == 0 then
+		return ""
+	elseif letters == 1 then
+		return (L["%d stacks in 1 letter."]):format(stacks)
+	end
+	return (L["%d stacks in %d letters."]):format(stacks, letters)
+end
+
 -- ----------------------------------------------------------------- what's being sent
 
-local GOING_W, GOING_ROW, GOING_HEAD = 220, 18, 26
+local GOING_W, GOING_ROW, GOING_HEAD, GOING_FOOT = 220, 18, 26, 20
 local goingFrame -- the "what's being sent" window, built the first time it is opened
 
 -- Exactly what the Send click would mail now, in the list's order: spare gold first, then every
@@ -485,7 +506,7 @@ function Panel.GoingOpen()
 	return ns.db.mailGoing == true
 end
 
--- The words in the note line open and close the "what's being sent" window.
+-- The footer's List link opens and closes the "what's being sent" window.
 function Panel.ToggleGoing()
 	ns.db.mailGoing = not Panel.GoingOpen()
 	Panel.Refresh()
@@ -543,8 +564,12 @@ local function BuildGoing()
 	end)
 	local inner = CreateFrame("Frame", nil, side)
 	inner:SetPoint("TOPLEFT", 4, -GOING_HEAD)
-	inner:SetPoint("BOTTOMRIGHT", -4, 6)
+	inner:SetPoint("BOTTOMRIGHT", -4, GOING_FOOT)
 	side.scroll, side.content = Kit.ScrollArea(inner)
+	side.count = Kit.Text(side, 10, C.dim)
+	side.count:SetPoint("BOTTOMLEFT", 10, 5)
+	side.count:SetPoint("BOTTOMRIGHT", -10, 5)
+	side.count:SetJustifyH("LEFT")
 	side.rows = {}
 	side.empty = Kit.Text(side, 10, C.dim)
 	side.empty:SetPoint("TOPLEFT", 10, -GOING_HEAD - 4)
@@ -589,7 +614,8 @@ local function RenderGoing(plan)
 	side.empty:SetShown(#list == 0)
 	side.content:SetWidth(GOING_W - 14)
 	side.content:SetHeight(math.max(#list * GOING_ROW, 10))
-	local tall = GOING_HEAD + math.max(#list, 2) * GOING_ROW + 10
+	side.count:SetText(Panel.CountText(plan))
+	local tall = GOING_HEAD + math.max(#list, 2) * GOING_ROW + GOING_FOOT + 4
 	side:SetHeight(math.min(tall, math.max(frame:GetHeight() or HEIGHT, 100)))
 	local right, screen = frame:GetRight(), UIParent and UIParent:GetWidth()
 	side:ClearAllPoints()
@@ -600,13 +626,6 @@ local function RenderGoing(plan)
 	end
 	side:Show()
 	side.scroll.Update()
-end
-
--- The note line as the footer shows it: its text, then the quiet words that open or close the
--- "what's being sent" window (gold while the mouse is over the line).
-local function PaintNote(text, hover)
-	local words = Panel.GoingOpen() and L["Hide list"] or L["Show list"]
-	frame.note:SetText(text .. "   " .. (hover and "|cffffd100" or "|cffd0d0d0") .. words .. "|r")
 end
 
 -- The click on the footer's button: send (twice for anyone who is not your alt), the next
@@ -1051,11 +1070,24 @@ local function BuildFrame()
 			{ "", 200, function()
 				Panel.SendClick()
 			end, primary = true },
+			{ L["List"], nil, function()
+				Panel.ToggleGoing()
+			end },
 		},
 	})
 	frame = panel.frame
 	frame.panel = panel
 	frame.send = panel.buttons[1]
+	-- One footer row: Send fills the left, then the quiet words List and Close at the right.
+	local link, close = panel.buttons[2], panel.closeButton
+	local bar = Kit.Bar(panel.footer)
+	bar:SetPoint("RIGHT", close, "LEFT", -6, 0)
+	link:ClearAllPoints()
+	link:SetPoint("RIGHT", bar, "LEFT", -6, 0)
+	frame.send:ClearAllPoints()
+	frame.send:SetPoint("LEFT", 12, 0)
+	frame.send:SetPoint("RIGHT", link, "LEFT", -10, 0)
+	frame.list = link
 	local body = panel.body
 
 	frame.tabs = {}
@@ -1177,36 +1209,22 @@ local function BuildFrame()
 	end)
 	frame.all = all
 
-	-- The note line: what would go, and the words that open the "what's being sent" window.
-	local noteButton = CreateFrame("Button", nil, body)
-	noteButton:SetPoint("BOTTOMLEFT")
-	noteButton:SetPoint("BOTTOMRIGHT")
-	noteButton:SetHeight(NOTE_H)
-	local note = Kit.Text(noteButton, 10, C.dim)
-	note:SetAllPoints()
+	-- The note line, only while there is news (Panel.NoteShown): the list gives it room then.
+	local note = Kit.Text(body, 10, C.dim)
+	note:SetPoint("BOTTOMLEFT")
+	note:SetPoint("BOTTOMRIGHT")
+	note:SetHeight(NOTE_H)
 	note:SetJustifyH("CENTER")
 	note:SetJustifyV("MIDDLE")
 	frame.note = note
-	noteButton:SetScript("OnEnter", function()
-		state.noteHover = true
-		PaintNote(state.noteText or "", true)
-	end)
-	noteButton:SetScript("OnLeave", function()
-		state.noteHover = nil
-		PaintNote(state.noteText or "", false)
-	end)
-	noteButton:SetScript("OnClick", function()
-		Panel.ToggleGoing()
-	end)
-	frame.noteButton = noteButton
 
 	local items = List(body)
 	items:SetPoint("TOPLEFT", people, "BOTTOMLEFT", 0, -(GAP + TO_H))
-	items:SetPoint("BOTTOMRIGHT", 0, NOTE_H + 2)
+	items:SetPoint("BOTTOMRIGHT", 0, 0)
 	frame.items = items
 
 	frame:SetScript("OnHide", function()
-		state.armed, state.openedByMail, state.noteHover = nil, nil, nil
+		state.armed, state.openedByMail = nil, nil
 		ns.Others.note = nil
 	end)
 	frame:SetScript("OnSizeChanged", function()
@@ -1224,11 +1242,14 @@ function Panel.Refresh()
 	PaintTabs()
 	RenderPeople()
 	frame.to:SetText(state.to and (L["To: %s"]):format(Shown(state.to)) or L["Pick who gets it"])
+	local news = Panel.NoteShown(plan)
+	frame.items:SetPoint("BOTTOMRIGHT", 0, news and NOTE_H + 2 or 0)
 	RenderItems(plan)
 	frame.all.label:SetText(Panel.AllFolded(plan) and L["Expand all"] or L["Collapse all"])
 	frame.all:SetShown(#plan.categories > 0)
-	state.noteText = Panel.NoteText(plan)
-	PaintNote(state.noteText, state.noteHover)
+	frame.note:SetText(news and Panel.NoteText(plan) or "")
+	frame.note:SetShown(news)
+	frame.list:SetRest(Panel.GoingOpen() and C.gold or C.dim)
 	RenderGoing(plan)
 	local text, enabled = Panel.ButtonState(plan)
 	frame.send.label:SetText(text)
