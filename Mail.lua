@@ -8,14 +8,20 @@
 -- items and whatever BagsNasty says to keep sit in a kind of their own, unticked and folded
 -- until the player says otherwise; of a material a quest in the log asks for, that many stay.
 --
--- Saved, account-wide (db.mail):
---   bank[realm .. "-" .. faction] = "Name"   the starred bank alt
---   sets["Name-Realm"] = { HERB = true, ... } the kinds ticked for that recipient
---   skips["Name-Realm"] = { [itemID] = true }  items left out for that recipient, until put back
+-- Saved (db.mail). What a character selected is its own:
+--   mine["Name-Realm" of the sender] = {      one per character (Mail.Mine)
+--     sets["Name-Realm"] = { HERB = true, ... } the kinds selected for that recipient
+--     skips["Name-Realm"] = { [itemID] = true }  items left out for that recipient, until put back
+--     folded[kind] = true / false               kinds folded shut in the list (else the kind's default)
+--   }
+--   sets, skips, folded                       the same three as saved before 1.2, for the whole
+--                                             account: each character starts from a copy of them
 --   last["Name-Realm" of the sender] = { name, tab } who that character mailed last
---   folded[kind] = true / false               kinds folded shut in the list (else the kind's default)
---   hidden[kind] = true                       kinds taken off the list on the Mail settings page
 --   keep["Name-Realm" of the sender] = { [itemID] = n }  that character keeps n on hand
+--   send["Name-Realm" of the sender] = { [itemID] = n }  that character sends n at a time, no more
+-- The rest is account-wide:
+--   bank[realm .. "-" .. faction] = "Name"   the starred bank alt
+--   hidden[kind] = true                       kinds taken off the list on the Mail settings page
 --   friends[realm .. "-" .. faction] = { [name] = { level } }  Battle.net friends seen playing here
 --   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
 --   routes[realm .. "-" .. faction] = { [kind] = name, ["item:" .. id] = name }  what always goes to whom
@@ -208,14 +214,15 @@ end
 --         keep (the number kept on hand), skipped, route (always goes to that other character),
 --         mine (always goes to the picked one) }
 -- route: { routes = { [kind] = name, ["item:" .. id] = name }, to = the picked recipient,
--- self = this character's own mail name }. A routed kind or item always goes to its character,
+-- self = this character's own mail name, send = { [itemID] = n } for items of which n go and no
+-- more (row.send; it wins over a keep number) }. A routed kind or item always goes to its character,
 -- whoever is picked and whatever is ticked (an item's route beats its kind's). What goes to the
 -- others is in plan.routed = { { to, slots } }, A to Z; plan.jobs lists every letter run of one
 -- Send click (the picked recipient last), plan.allStacks and plan.allLetters total them.
 function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 	picks, skip, hidden, keep = picks or {}, skip or {}, hidden or {}, keep or {}
 	route = route or {}
-	local routes, routed = route.routes or {}, {}
+	local routes, routed, sends = route.routes or {}, {}, route.send or {}
 	local plan = { categories = {}, slots = {}, stacks = 0, letters = 0, sendable = 0, routed = {}, jobs = {},
 		allStacks = 0, allLetters = 0 }
 	if not snapshot then
@@ -240,7 +247,11 @@ function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 			end
 			local going = math.min(freeCount, (group.count or 0) - held)
 			local keepN = type(keep[group.itemID]) == "number" and keep[group.itemID] > 0 and keep[group.itemID] or nil
-			if keepN then
+			local sendN = sends[group.itemID]
+			sendN = type(sendN) == "number" and sendN > 0 and sendN or nil
+			if sendN then
+				keepN, going = nil, math.min(going, sendN)
+			elseif keepN then
 				going = math.max(math.min(going, InBags(group) - keepN), 0)
 			end
 			if going > 0 or (keepN and going == 0) then
@@ -249,6 +260,7 @@ function Mail.Plan(snapshot, picks, skip, hidden, keep, route)
 					icon = free[1].icon, count = going, stacks = 0, slots = {},
 					held = held > 0 and held < math.huge and held or nil,
 					keep = keepN,
+					send = sendN,
 					skipped = skip[group.itemID] == true,
 				}
 				local left = going
@@ -361,13 +373,13 @@ function Mail.DB()
 	local db = ns.db
 	if not db then
 		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {}, keep = {}, favs = {},
-			routes = {}, gold = {}, friends = {} }
+			routes = {}, gold = {}, friends = {}, send = {}, mine = {} }
 	end
 	if type(db.mail) ~= "table" then
 		db.mail = {}
 	end
 	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep", "favs", "routes", "gold",
-		"friends" }) do
+		"friends", "send", "mine" }) do
 		if type(db.mail[key]) ~= "table" then
 			db.mail[key] = {}
 		end
@@ -385,9 +397,53 @@ function Mail.KeepFor(senderKey)
 	return keep[senderKey]
 end
 
--- True when a kind is folded shut in the list: as the player left it, else the kind's default.
-function Mail.Folded(key)
-	local saved = Mail.DB().folded[key]
+-- How many of an item a character sends at a time: { [itemID] = n }, saved per sending character.
+function Mail.SendFor(senderKey)
+	local send = Mail.DB().send
+	senderKey = senderKey or "?"
+	if type(send[senderKey]) ~= "table" then
+		send[senderKey] = {}
+	end
+	return send[senderKey]
+end
+
+-- A copy of a saved table, tables inside it copied too.
+local function Copy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for k, v in pairs(value) do
+		out[k] = Copy(v)
+	end
+	return out
+end
+
+-- What one character selected: { sets, skips, folded }, saved per sending character. A
+-- character seen for the first time starts from a copy of what was saved for the whole account
+-- before selections were kept per character. Without a key (the character's name is not known
+-- yet) it is the account's own tables.
+function Mail.Mine(senderKey)
+	local db = Mail.DB()
+	if not senderKey then
+		return db
+	end
+	local mine = db.mine[senderKey]
+	if type(mine) ~= "table" then
+		mine = { sets = Copy(db.sets), skips = Copy(db.skips), folded = Copy(db.folded) }
+		db.mine[senderKey] = mine
+	end
+	for _, key in ipairs({ "sets", "skips", "folded" }) do
+		if type(mine[key]) ~= "table" then
+			mine[key] = {}
+		end
+	end
+	return mine
+end
+
+-- True when a kind is folded shut in the list: as this character left it, else the kind's default.
+function Mail.Folded(key, senderKey)
+	local saved = Mail.Mine(senderKey).folded[key]
 	if saved ~= nil then
 		return saved == true
 	end
@@ -399,9 +455,9 @@ function Mail.Folded(key)
 	return false
 end
 
--- Folds a kind shut or open, remembered for the account.
-function Mail.SetFolded(key, folded)
-	Mail.DB().folded[key] = folded and true or false
+-- Folds a kind shut or open, remembered for the character.
+function Mail.SetFolded(key, folded, senderKey)
+	Mail.Mine(senderKey).folded[key] = folded and true or false
 end
 
 -- What was saved for "Name-?" (before the surname was known) moves to the full "Name-Surname".
@@ -415,8 +471,8 @@ end
 
 -- The items left out for a recipient ("Name-Realm"): { [itemID] = true }, saved, so an item
 -- unticked once stays home on every later visit until it is ticked again.
-function Mail.SkipsFor(recipientKey)
-	local skips = Mail.DB().skips
+function Mail.SkipsFor(recipientKey, senderKey)
+	local skips = Mail.Mine(senderKey).skips
 	Mail.Adopt(skips, recipientKey)
 	if type(skips[recipientKey]) ~= "table" then
 		skips[recipientKey] = {}
@@ -426,8 +482,8 @@ end
 
 -- The kinds ticked for a recipient ("Name-Realm"): what was ticked last time, else the
 -- materials. The table is saved, so ticking writes straight into it.
-function Mail.PicksFor(recipientKey)
-	local sets = Mail.DB().sets
+function Mail.PicksFor(recipientKey, senderKey)
+	local sets = Mail.Mine(senderKey).sets
 	Mail.Adopt(sets, recipientKey)
 	if type(sets[recipientKey]) ~= "table" then
 		local picks = {}

@@ -76,7 +76,7 @@ ns.AddLocale("esES", {
 	["Quest items, and anything you may still need."] = "Objetos de misión y todo lo que aún puedas necesitar.",
 	["Recipes"] = "Recetas",
 	["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."] = "Haz clic derecho en una sección para enviarla siempre al personaje elegido arriba. Mayús + clic derecho hace lo mismo con un solo objeto. Un solo envío manda a cada uno su parte.",
-	["Right-click an item in the mail list to keep some of it on hand. Only what you carry over that number is mailed."] = "Haz clic derecho en un objeto de la lista de correo para guardar algunos contigo. Solo se envía lo que llevas por encima de ese número.",
+	["Right-click an item in the mail list and type a number to keep that many on hand. Click the word keep to send that many instead."] = "Haz clic derecho en un objeto de la lista de correo y escribe un número para guardar esa cantidad contigo. Haz clic en la palabra guardar para enviar esa cantidad en su lugar.",
 	["Right-click: the mail list"] = "Clic derecho: la lista de correo",
 	["Search"] = "Buscar",
 	["Send next letter (%d of %d)"] = "Enviar la siguiente carta (%d de %d)",
@@ -112,6 +112,8 @@ ns.AddLocale("esES", {
 	["keep %d"] = "guardar %d",
 	["keep %dg"] = "guardar %d o",
 	["quest keeps %d"] = "la misión se queda %d",
+	["send"] = "enviar",
+	["send %d"] = "enviar %d",
 	["to %s"] = "para %s",
 	["FullSend is the new name of GetSent. Your settings came over. Type /reload to finish, then delete the old GetSent folder."] = "FullSend es el nuevo nombre de GetSent. Tus ajustes se han traspasado. Escribe /reload para terminar y luego borra la carpeta antigua de GetSent.",
 })

@@ -46,7 +46,7 @@ local function BuildMail(page)
 	end
 	page:Text(L["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."]) -- luacheck: no max line length
 	page:Text(L["With one of your alts picked, the Gold line sends your spare gold along. Click it and type how much to keep."]) -- luacheck: no max line length
-	page:Text(L["Right-click an item in the mail list to keep some of it on hand. Only what you carry over that number is mailed."]) -- luacheck: no max line length
+	page:Text(L["Right-click an item in the mail list and type a number to keep that many on hand. Click the word keep to send that many instead."]) -- luacheck: no max line length
 	page:Text(L["Right-click a section to always send it to the character picked above. Shift + right-click does the same for one item. One Send then mails everyone their share."]) -- luacheck: no max line length
 	page:Section(L["Kinds in the list"])
 	for _, def in ipairs(ns.Mail.CATEGORIES) do

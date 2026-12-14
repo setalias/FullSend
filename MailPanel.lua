@@ -130,12 +130,18 @@ local function RecipientKey()
 	return ns.Mail.RecipientKey(state.to, ns.MailBox.Me())
 end
 
--- The ticked kinds for the picked recipient (saved per recipient), or none before a pick.
+-- The key this character's own selections are saved under.
+local function MyKey()
+	return ns.MailBox.Me().key
+end
+
+-- The selected kinds for the picked recipient (saved per character and recipient), or none
+-- before a pick.
 function Panel.Picks()
 	if not state.to then
 		return {}
 	end
-	return ns.Mail.PicksFor(RecipientKey())
+	return ns.Mail.PicksFor(RecipientKey(), MyKey())
 end
 
 -- The items left out for the picked recipient (saved per recipient).
@@ -143,7 +149,7 @@ function Panel.Skips()
 	if not state.to then
 		return {}
 	end
-	return ns.Mail.SkipsFor(RecipientKey())
+	return ns.Mail.SkipsFor(RecipientKey(), MyKey())
 end
 
 -- What this character keeps on hand: { [itemID] = n } (saved per character).
@@ -151,13 +157,21 @@ function Panel.Keep()
 	return ns.Mail.KeepFor(ns.MailBox.Me().key)
 end
 
--- Sets how many of an item this character keeps on hand (nothing, 0 or less: no limit).
-function Panel.SetKeep(itemID, n)
+-- How many of an item this character sends at a time: { [itemID] = n } (saved per character).
+function Panel.Send()
+	return ns.Mail.SendFor(ns.MailBox.Me().key)
+end
+
+-- Sets an item's number for this character (nothing, 0 or less: no limit). mode "send": that
+-- many go and no more. Otherwise that many stay on hand. An item has one number or the other.
+function Panel.SetKeep(itemID, n, mode)
 	n = tonumber(n)
+	n = (n and n >= 1) and math.floor(n) or nil
 	if itemID then
-		Panel.Keep()[itemID] = (n and n >= 1) and math.floor(n) or nil
+		Panel.Keep()[itemID] = mode ~= "send" and n or nil
+		Panel.Send()[itemID] = mode == "send" and n or nil
 	end
-	state.keeping, state.armed = nil, nil
+	state.keeping, state.keepMode, state.armed = nil, nil, nil
 	Panel.Refresh()
 end
 
@@ -194,17 +208,28 @@ function Panel.SetGold(n)
 	Panel.Refresh()
 end
 
--- A right-click on an item: its row shows a box for the number to keep on hand.
-function Panel.EditKeep(itemID)
+-- A right-click on an item: its row shows a box for its number, and the word beside it says
+-- what the number means: keep (that many stay on hand) or send (that many go). mode picks the
+-- word; without it, the one the item's saved number has.
+function Panel.EditKeep(itemID, mode)
 	state.keeping = itemID
+	state.keepMode = mode or (itemID ~= "gold" and Panel.Send()[itemID] and "send") or "keep"
 	Panel.Refresh()
+end
+
+-- A click on the word beside the number box (or Tab in the box): keep becomes send, send keep.
+function Panel.SwitchMode()
+	if state.keeping and state.keeping ~= "gold" then
+		state.keepMode = state.keepMode == "send" and "keep" or "send"
+		Panel.Refresh()
+	end
 end
 
 -- What would go now (Mail.Plan), from the last scan.
 function Panel.Plan()
 	local me = ns.MailBox.Me()
 	return ns.Mail.Plan(ns.snapshot, Panel.Picks(), Panel.Skips(), ns.Mail.DB().hidden, Panel.Keep(),
-		{ routes = ns.Mail.Routes(me), to = state.to, self = me.full or me.name })
+		{ routes = ns.Mail.Routes(me), to = state.to, self = me.full or me.name, send = Panel.Send() })
 end
 
 -- A name as the window shows it ("First Surname" on Forever).
@@ -323,14 +348,14 @@ end
 -- A click on a kind's arrow: folds its items away or shows them again. Remembered. A folded
 -- kind still goes when it is ticked.
 function Panel.ToggleFold(key)
-	ns.Mail.SetFolded(key, not ns.Mail.Folded(key))
+	ns.Mail.SetFolded(key, not ns.Mail.Folded(key, MyKey()), MyKey())
 	Panel.Refresh()
 end
 
 -- True when every kind in the list is folded shut (so the button over the list offers to open them).
 function Panel.AllFolded(plan)
 	for _, cat in ipairs((plan or Panel.Plan()).categories) do
-		if not ns.Mail.Folded(cat.key) then
+		if not ns.Mail.Folded(cat.key, MyKey()) then
 			return false
 		end
 	end
@@ -342,7 +367,7 @@ function Panel.FoldAll()
 	local plan = Panel.Plan()
 	local open = Panel.AllFolded(plan)
 	for _, cat in ipairs(plan.categories) do
-		ns.Mail.SetFolded(cat.key, not open)
+		ns.Mail.SetFolded(cat.key, not open, MyKey())
 	end
 	Panel.Refresh()
 end
@@ -964,7 +989,7 @@ local function RenderItems(plan)
 		head.text:SetText(cat.route and (L["%s |cff999999to %s|r"]):format(cat.label, ns.EscapeText(Shown(cat.route)))
 			or cat.label)
 		head.text:SetAlpha(cat.state ~= "none" and 1 or 0.6)
-		local folded = ns.Mail.Folded(cat.key)
+		local folded = ns.Mail.Folded(cat.key, MyKey())
 		head.aside:ClearAllPoints()
 		head.aside:SetPoint("RIGHT", -6, 0)
 		head.aside:SetText(tostring(cat.stacks))
@@ -994,8 +1019,9 @@ local function RenderItems(plan)
 				end
 				row.text:SetText(name)
 				row.text:SetAlpha(out and 0.35 or 1)
-				local aside = item.keep and (L["keep %d"]):format(item.keep) or ""
-				if cat.state ~= "none" and item.stacks > 0 and (item.skipped or not item.keep) then
+				local aside = (item.send and (L["send %d"]):format(item.send))
+					or (item.keep and (L["keep %d"]):format(item.keep)) or ""
+				if cat.state ~= "none" and item.stacks > 0 and (item.skipped or not (item.keep or item.send)) then
 					aside = item.skipped and L["don't send"] or (item.held and (L["quest keeps %d"]):format(item.held)) or ""
 				end
 				if item.stacks > 0 and (item.route or item.mine) and not cat.route then
@@ -1005,9 +1031,7 @@ local function RenderItems(plan)
 				row.aside:SetText(aside)
 				if state.keeping == item.itemID and not keepRow then
 					keepRow = row
-					row.aside:SetText(L["keep"])
-					row.aside:ClearAllPoints()
-					row.aside:SetPoint("RIGHT", -52, 0)
+					row.aside:SetText("") -- the word is the button beside the box (frame.mode)
 				end
 			end
 		end
@@ -1016,13 +1040,19 @@ local function RenderItems(plan)
 		frame.items.rows[j]:Hide()
 		frame.items.rows[j].itemID, frame.items.rows[j].groupKey, frame.items.rows[j].kind = nil, nil, nil
 	end
-	local box = frame.keepBox
+	local box, word = frame.keepBox, frame.mode
+	word:SetShown(keepRow ~= nil and state.keeping ~= "gold")
 	if keepRow then
 		box:SetParent(keepRow)
 		box:ClearAllPoints()
 		box:SetPoint("RIGHT", keepRow, "RIGHT", -4, 0)
+		word:SetParent(keepRow)
+		word:ClearAllPoints()
+		word:SetPoint("RIGHT", keepRow, "RIGHT", -52, 0)
+		word.label:SetText(state.keepMode == "send" and L["send"] or L["keep"])
+		word:SetWidth(math.ceil(word.label:GetStringWidth() or 30) + 8)
 		if not box:IsShown() then
-			local now = Panel.Keep()[state.keeping]
+			local now = state.keepMode == "send" and Panel.Send()[state.keeping] or Panel.Keep()[state.keeping]
 			if state.keeping == "gold" then
 				now = Panel.Gold()
 			end
@@ -1032,7 +1062,7 @@ local function RenderItems(plan)
 			box:HighlightText()
 		end
 	else
-		state.keeping = nil
+		state.keeping, state.keepMode = nil, nil
 		box:Hide()
 	end
 	frame.items.content:SetWidth(width)
@@ -1126,17 +1156,34 @@ local function BuildFrame()
 		if state.keeping == "gold" then
 			Panel.SetGold(tonumber(self:GetText() or ""))
 		else
-			Panel.SetKeep(state.keeping, tonumber(self:GetText() or ""))
+			Panel.SetKeep(state.keeping, tonumber(self:GetText() or ""), state.keepMode)
 		end
 	end)
+	-- The word beside the box: keep or send. A click (or Tab in the box) switches it.
+	local word = CreateFrame("Button", nil, body)
+	word:SetSize(40, ROW - 2)
+	word.label = Kit.Text(word, 10, C.gold)
+	word.label:SetPoint("RIGHT", -2, 0)
+	word:SetScript("OnClick", function()
+		Panel.SwitchMode()
+		keep:SetFocus()
+	end)
+	word:Hide()
+	frame.mode = word
 	local function Leave()
+		if word:IsShown() and word:IsMouseOver() == true then
+			return -- the click on the word comes next
+		end
 		if state.keeping then
-			state.keeping = nil
+			state.keeping, state.keepMode = nil, nil
 			Panel.Refresh()
 		end
 	end
 	keep:SetScript("OnEscapePressed", Leave)
 	keep:SetScript("OnEditFocusLost", Leave)
+	keep:SetScript("OnTabPressed", function()
+		Panel.SwitchMode()
+	end)
 	keep:Hide()
 	frame.keepBox = keep
 
