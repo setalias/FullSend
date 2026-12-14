@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
 - New name: GetSent is now FullSend. Type `/fs` (the old `/gs` still works). If the old GetSent folder is still installed, your settings come over at the next login and FullSend asks for one `/reload`.
 - New icon: painted art (a flying letter) replaces the lettered badge on the minimap button, in the AddOns list and in the settings menu.

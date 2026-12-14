@@ -15,6 +15,7 @@ Languages: English, Deutsch, Français, Español.
 *   **Remembers.** Your picks are saved for each recipient.
 *   **One search.** Alts, favorites, friends and guild at once.
 *   **Works with Postbox.** Opens right beside it.
+*   **Works with BagsNasty.** Your Always keep items stay home.
 
 ## Getting started
 1. Open a mailbox and click the Send Mail tab.
@@ -27,3 +28,7 @@ Settings: open from the minimap button or type /fs.
 *   `/fs` opens settings
 *   `/fs mail` opens the mail list
 *   `/fs log` shows what was mailed
+
+## License
+
+All rights reserved. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
