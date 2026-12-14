@@ -103,7 +103,7 @@ ns.AddLocale("esES", {
 	["Type in the search box to look through alts, favorites, friends and guild at once. Enter picks the first name."] = "Escribe en la búsqueda para mirar a la vez alters, favoritos, amigos y hermandad. Intro elige el primer nombre.",
 	["Unbound blues and better"] = "Azules sin ligar y mejores",
 	["Unbound greens"] = "Verdes sin ligar",
-	["With one of your alts picked, the Gold line sends your spare gold along. Click it and type how much to keep."] = "Con uno de tus alters elegido, la línea Oro envía también el oro que te sobra. Haz clic y escribe cuánto guardar.",
+	["With one of your alts picked, the Gold line sends gold along. Click it, pick keep or send, and type the amount."] = "Con uno de tus alters elegido, la línea Oro envía también oro. Haz clic en ella, elige guardar o enviar y escribe la cantidad.",
 	["Worth selling on auction"] = "Vale la pena subastar",
 	["You cancelled the letter."] = "Has cancelado la carta.",
 	["click to send spare gold"] = "clic para enviar el oro sobrante",
@@ -114,6 +114,7 @@ ns.AddLocale("esES", {
 	["quest keeps %d"] = "la misión se queda %d",
 	["send"] = "enviar",
 	["send %d"] = "enviar %d",
+	["send %dg"] = "enviar %d o",
 	["to %s"] = "para %s",
 	["FullSend is the new name of GetSent. Your settings came over. Type /reload to finish, then delete the old GetSent folder."] = "FullSend es el nuevo nombre de GetSent. Tus ajustes se han traspasado. Escribe /reload para terminar y luego borra la carpeta antigua de GetSent.",
 })

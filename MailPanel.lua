@@ -182,29 +182,44 @@ function Panel.Gold()
 	return me.key and tonumber(ns.Mail.DB().gold[me.key]) or nil
 end
 
--- True when the Send click would also send spare gold: an alt is picked and a number is set.
+-- The gold this character sends each time it mails one of your alts (no more than it has), or
+-- nil when it keeps an amount instead or sends none.
+function Panel.GoldSend()
+	local me = ns.MailBox.Me()
+	return me.key and tonumber(ns.Mail.DB().goldSend[me.key]) or nil
+end
+
+-- True when the Send click would also send gold: an alt is picked and a number is set.
 function Panel.SendsGold()
-	return Panel.Gold() ~= nil and state.to ~= nil and Panel.ToAlt()
+	return (Panel.Gold() ~= nil or Panel.GoldSend() ~= nil) and state.to ~= nil and Panel.ToAlt()
 		and ns.Mail.Complete(state.to, ns.MailBox.Me())
 end
 
--- The gold that would go now: what the character has over the kept amount (before postage).
+-- The gold that would go now (before postage): the set amount, or what the character has over
+-- the kept amount.
 function Panel.SpareGold()
-	local keep, money = Panel.Gold(), ns.MailBox.Money()
-	if not keep or not money then
+	local keep, send, money = Panel.Gold(), Panel.GoldSend(), ns.MailBox.Money()
+	if not money then
+		return 0
+	elseif send then
+		return math.min(send, math.floor(money / 10000))
+	elseif not keep then
 		return 0
 	end
 	return math.max(math.floor(money / 10000) - keep, 0)
 end
 
--- Sets the gold to keep (nothing typed: no gold is sent; 0: all of it goes).
-function Panel.SetGold(n)
+-- Sets the gold number (nothing typed: no gold is sent). mode "send": that much goes (0: none).
+-- Otherwise that much is kept and the rest goes (0: all of it goes).
+function Panel.SetGold(n, mode)
 	local me = ns.MailBox.Me()
 	n = tonumber(n)
 	if me.key then
-		ns.Mail.DB().gold[me.key] = (n and n >= 0) and math.floor(n) or nil
+		local db = ns.Mail.DB()
+		db.gold[me.key] = (mode ~= "send" and n and n >= 0) and math.floor(n) or nil
+		db.goldSend[me.key] = (mode == "send" and n and n >= 1) and math.floor(n) or nil
 	end
-	state.keeping, state.armed = nil, nil
+	state.keeping, state.keepMode, state.armed = nil, nil, nil
 	Panel.Refresh()
 end
 
@@ -213,14 +228,15 @@ end
 -- (that many go). mode picks the word; without it, the one the item's saved number has.
 function Panel.EditKeep(itemID, mode)
 	state.keeping = itemID
-	state.keepMode = mode or (itemID ~= "gold" and Panel.Send()[itemID] and "send") or "keep"
+	local sends = (itemID == "gold" and Panel.GoldSend()) or (itemID ~= "gold" and Panel.Send()[itemID])
+	state.keepMode = mode or (sends and "send") or "keep"
 	Panel.Refresh()
 end
 
 -- A click on keep or send beside the number box picks that word. Without a word (Tab in the
 -- box): the other one.
 function Panel.SwitchMode(mode)
-	if state.keeping and state.keeping ~= "gold" then
+	if state.keeping then
 		state.keepMode = mode or (state.keepMode == "send" and "keep" or "send")
 		Panel.Refresh()
 	end
@@ -683,7 +699,8 @@ function Panel.SendClick()
 			last = { to = state.to, slots = {}, picked = true }
 			runs[#runs + 1] = last
 		end
-		last.keepGold = Panel.Gold() * 10000
+		last.keepGold = Panel.Gold() and Panel.Gold() * 10000 or nil
+		last.sendGold = Panel.GoldSend() and Panel.GoldSend() * 10000 or nil
 	end
 	local strangers = false -- anyone who is not your own alt wants the second click
 	for _, one in ipairs(runs) do
@@ -727,7 +744,7 @@ function Panel.RunNext(first)
 	if #state.queue == 0 then
 		state.queue = nil
 	end
-	local started, why = Box.Start(one.to, one.slots, one.keepGold)
+	local started, why = Box.Start(one.to, one.slots, one.keepGold, one.sendGold)
 	if not started then
 		Box.last = { text = why, stopped = true }
 		state.queue = nil
@@ -953,28 +970,29 @@ local function RenderItems(plan)
 	end
 	local keepRow -- the row whose "keep on hand" number is being typed
 	if state.to and Panel.ToAlt() then
-		-- Gold, for your own alts only: keep a number, the rest goes with the Send click.
+		-- Gold, for your own alts only: keep a number and the rest goes with the Send click, or
+		-- send a number.
 		local row = Next()
-		local keep = Panel.Gold()
+		local keep, send = Panel.Gold(), Panel.GoldSend()
+		local on = keep ~= nil or send ~= nil
 		row.kind, row.groupKey, row.itemID, row.gold = nil, nil, nil, true
 		row.check:Hide()
 		row.fold:Hide()
 		row.icon:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
-		row.icon:SetDesaturated(keep == nil)
+		row.icon:SetDesaturated(not on)
 		row.icon:Show()
 		row.text:ClearAllPoints()
 		row.text:SetPoint("LEFT", INDENT + 20 + ROW, 0)
 		row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
-		row.text:SetText(keep and (L["Gold: %dg goes"]):format(Panel.SpareGold()) or L["Gold"])
-		row.text:SetAlpha(keep and 1 or 0.6)
+		row.text:SetText(on and (L["Gold: %dg goes"]):format(Panel.SpareGold()) or L["Gold"])
+		row.text:SetAlpha(on and 1 or 0.6)
 		row.aside:ClearAllPoints()
 		row.aside:SetPoint("RIGHT", -6, 0)
-		row.aside:SetText(keep and (L["keep %dg"]):format(keep) or L["click to send spare gold"])
+		row.aside:SetText((send and (L["send %dg"]):format(send)) or (keep and (L["keep %dg"]):format(keep))
+			or L["click to send spare gold"])
 		if state.keeping == "gold" then
 			keepRow = row
-			row.aside:SetText(L["keep"])
-			row.aside:ClearAllPoints()
-			row.aside:SetPoint("RIGHT", -52, 0)
+			row.aside:SetText("")
 		end
 	end
 	for _, cat in ipairs(plan.categories) do
@@ -1042,8 +1060,8 @@ local function RenderItems(plan)
 		frame.items.rows[j].itemID, frame.items.rows[j].groupKey, frame.items.rows[j].kind = nil, nil, nil
 	end
 	local box, words = frame.keepBox, frame.words
-	words.keep:SetShown(keepRow ~= nil and state.keeping ~= "gold")
-	words.send:SetShown(keepRow ~= nil and state.keeping ~= "gold")
+	words.keep:SetShown(keepRow ~= nil)
+	words.send:SetShown(keepRow ~= nil)
 	if keepRow then
 		box:SetParent(keepRow)
 		box:ClearAllPoints()
@@ -1063,7 +1081,7 @@ local function RenderItems(plan)
 		if not box:IsShown() then
 			local now = state.keepMode == "send" and Panel.Send()[state.keeping] or Panel.Keep()[state.keeping]
 			if state.keeping == "gold" then
-				now = Panel.Gold()
+				now = state.keepMode == "send" and Panel.GoldSend() or Panel.Gold()
 			end
 			box:SetText(now and tostring(now) or "")
 			box:Show()
@@ -1163,7 +1181,7 @@ local function BuildFrame()
 	Kit.Outline(keep, C.accent)
 	keep:SetScript("OnEnterPressed", function(self)
 		if state.keeping == "gold" then
-			Panel.SetGold(tonumber(self:GetText() or ""))
+			Panel.SetGold(tonumber(self:GetText() or ""), state.keepMode)
 		else
 			Panel.SetKeep(state.keeping, tonumber(self:GetText() or ""), state.keepMode)
 		end

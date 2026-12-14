@@ -349,7 +349,7 @@ local function SendNext()
 	end
 	local letter
 	local attached, items = 0, {}
-	local wantsGold = job.keepGold ~= nil and not job.goldDone
+	local wantsGold = (job.keepGold ~= nil or job.sendGold ~= nil) and not job.goldDone
 	repeat
 		letter = job.letters[job.at + 1]
 		if not letter then
@@ -377,12 +377,13 @@ local function SendNext()
 		ClearLetter()
 		return End((L["Not enough money for the postage (%s)."]):format(ns.Export.Money(price)))
 	end
-	-- Spare gold rides in the run's last letter: what is left over the kept amount after this
-	-- letter's postage (every earlier letter is paid by now).
+	-- Gold rides in the run's last letter: the set amount, or what is left over the kept amount,
+	-- after this letter's postage (every earlier letter is paid by now).
 	local gold = 0
 	if wantsGold and job.letters[job.at + 2] == nil then
 		job.goldDone = true
-		gold = math.max((money or 0) - price - job.keepGold, 0)
+		local left = math.max((money or 0) - price, 0)
+		gold = job.sendGold and math.min(job.sendGold, left) or math.max(left - job.keepGold, 0)
 		if Global("SetSendMailMoney") == nil then
 			gold = 0
 		end
@@ -415,21 +416,23 @@ end
 
 -- Starts mailing the planned stacks to a character. Call from a click. Returns true when the
 -- run started, else false and why not. keepGold: copper this character keeps; what it has over
--- that goes in the last letter (nil: no gold is sent).
-function Box.Start(to, slots, keepGold)
+-- that goes in the last letter (nil: no gold is sent). sendGold: copper to send instead, no
+-- more than the character has after postage.
+function Box.Start(to, slots, keepGold, sendGold)
 	if job then
 		return false, L["Still sending."]
 	elseif not Box.open then
 		return false, L["Open a mailbox first."]
 	elseif not Box.CanSend() then
 		return false, L["This client does not let addons send mail."]
-	elseif type(to) ~= "string" or to == "" or (#(slots or {}) == 0 and not keepGold) then
+	elseif type(to) ~= "string" or to == "" or (#(slots or {}) == 0 and not keepGold and not sendGold) then
 		return false, L["Nothing to send."]
 	elseif Box.Attached() > 0 then
 		return false, L["Finish or clear the letter you are writing first."]
 	end
 	Box.last = nil
-	job = { to = to, letters = ns.Mail.Letters(slots), at = 0, sent = 0, postage = 0, keepGold = keepGold }
+	job = { to = to, letters = ns.Mail.Letters(slots), at = 0, sent = 0, postage = 0, keepGold = keepGold,
+		sendGold = sendGold }
 	SendNext()
 	return true
 end

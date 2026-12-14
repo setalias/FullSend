@@ -25,6 +25,7 @@
 --   friends[realm .. "-" .. faction] = { [name] = { level } }  Battle.net friends seen playing here
 --   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
 --   routes[realm .. "-" .. faction] = { [kind] = name, ["item:" .. id] = name }  what always goes to whom
+--   goldSend["Name-Realm" of the sender] = n  that character sends n gold to the alt it mails
 --   gold["Name-Realm" of the sender] = n      that character keeps n gold; the rest goes to the alt it mails
 --   manual = true                             this client wants a click for every letter
 
@@ -373,13 +374,13 @@ function Mail.DB()
 	local db = ns.db
 	if not db then
 		return { bank = {}, sets = {}, skips = {}, last = {}, folded = {}, hidden = {}, keep = {}, favs = {},
-			routes = {}, gold = {}, friends = {}, send = {}, mine = {} }
+			routes = {}, gold = {}, friends = {}, send = {}, mine = {}, goldSend = {} }
 	end
 	if type(db.mail) ~= "table" then
 		db.mail = {}
 	end
 	for _, key in ipairs({ "bank", "sets", "skips", "last", "folded", "hidden", "keep", "favs", "routes", "gold",
-		"friends", "send", "mine" }) do
+		"friends", "send", "mine", "goldSend" }) do
 		if type(db.mail[key]) ~= "table" then
 			db.mail[key] = {}
 		end
