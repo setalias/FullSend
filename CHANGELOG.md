@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 ### Added
 - What's being sent: click List beside the Send button to open a small window that lists only what goes in the mail. It updates as you tick and untick, and stays open or closed the way you left it.
