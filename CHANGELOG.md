@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Wording: the list now says "Select items to send" where it said "Tick what to send".
+
 ## 1.1.0
 
 ### Added

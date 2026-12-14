@@ -443,7 +443,7 @@ function Panel.NoteText(plan)
 	if plan.sendable == 0 then
 		text = L["Nothing in your bags to mail."]
 	elseif stacks == 0 then
-		text = L["Tick what to send."]
+		text = L["Select items to send."]
 	elseif letters == 1 then
 		text = (L["%d stacks in 1 letter."]):format(stacks)
 	else
@@ -575,7 +575,7 @@ local function BuildGoing()
 	side.empty:SetPoint("TOPLEFT", 10, -GOING_HEAD - 4)
 	side.empty:SetPoint("TOPRIGHT", -10, -GOING_HEAD - 4)
 	side.empty:SetJustifyH("LEFT")
-	side.empty:SetText(L["Tick what to send."])
+	side.empty:SetText(L["Select items to send."])
 	side:Hide()
 	goingFrame = side
 	return side

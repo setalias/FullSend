@@ -28,7 +28,7 @@ local function BuildMail(page)
 		end },
 	})
 	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
-		L["Only when there's something to mail. Pick who gets it, tick what goes."])
+		L["Only when there's something to mail. Pick who gets it, select what goes."])
 	page:Check(L["Show the minimap button"], nil, function()
 		return not ns.db.minimapHide
 	end, function(v)
@@ -39,7 +39,7 @@ local function BuildMail(page)
 	local others = ns.Others.Present()
 	if #others > 0 then
 		page:Toggle("takeOver", (L["Turn off %s"]):format(table.concat(others, ", ")),
-			L["It opens where the mail list does. Untick to bring it back."], function()
+			L["It opens where the mail list does. Turn this off to bring it back."], function()
 				ns.Others.Apply()
 				Redraw()
 			end)

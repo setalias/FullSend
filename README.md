@@ -19,7 +19,7 @@ Languages: English, Deutsch, Français, Español.
 
 ## Getting started
 1. Open a mailbox and click the Send Mail tab.
-2. Pick an alt and tick what to send.
+2. Pick an alt and select items to send.
 3. Press Send.
 
 Settings: open from the minimap button or type /fs.
