@@ -227,10 +227,33 @@ end
 -- beside it. The gold one says what the number means: keep (that many stay on hand) or send
 -- (that many go). mode picks the word; without it, the one the item's saved number has.
 function Panel.EditKeep(itemID, mode)
+	if state.keeping and state.keeping ~= itemID then
+		Panel.CommitTyping() -- the number being typed on another line is saved first
+	end
 	state.keeping = itemID
 	local sends = (itemID == "gold" and Panel.GoldSend()) or (itemID ~= "gold" and Panel.Send()[itemID])
 	state.keepMode = mode or (sends and "send") or "keep"
 	Panel.Refresh()
+end
+
+-- Saves the number still being typed in the box, as Enter would. The Send click does this first,
+-- and so does a click elsewhere, so a number typed but not entered is never ignored. text: what
+-- was typed (else the box is read). Returns true when a number was being typed.
+function Panel.CommitTyping(text)
+	local what = state.keeping
+	if not what then
+		return false
+	end
+	if text == nil and frame and frame.keepBox then
+		text = frame.keepBox:GetText()
+	end
+	local n = tonumber(text or "")
+	if what == "gold" then
+		Panel.SetGold(n, state.keepMode)
+	else
+		Panel.SetKeep(what, n, state.keepMode)
+	end
+	return true
 end
 
 -- A click on keep or send beside the number box picks that word. Without a word (Tab in the
@@ -683,6 +706,7 @@ function Panel.SendClick()
 		end
 		return
 	end
+	Panel.CommitTyping() -- a number typed but not entered counts
 	local plan = Panel.Plan()
 	local _, enabled = Panel.ButtonState(plan)
 	if not enabled then
@@ -1169,7 +1193,8 @@ local function BuildFrame()
 	end
 
 	-- The "keep on hand" box: one, moved onto the item row that was right-clicked. Enter saves
-	-- (empty or 0: no limit), Escape or a click elsewhere leaves the number as it was.
+	-- (empty or 0: no limit), and so does the Send button or a click elsewhere; Escape leaves the
+	-- number as it was.
 	local keep = CreateFrame("EditBox", nil, body)
 	keep:SetSize(44, ROW - 2)
 	keep:SetAutoFocus(false)
@@ -1179,12 +1204,8 @@ local function BuildFrame()
 	keep:SetJustifyH("CENTER")
 	Kit.Tex(keep, C.box):SetAllPoints()
 	Kit.Outline(keep, C.accent)
-	keep:SetScript("OnEnterPressed", function(self)
-		if state.keeping == "gold" then
-			Panel.SetGold(tonumber(self:GetText() or ""), state.keepMode)
-		else
-			Panel.SetKeep(state.keeping, tonumber(self:GetText() or ""), state.keepMode)
-		end
+	keep:SetScript("OnEnterPressed", function()
+		Panel.CommitTyping()
 	end)
 	-- The two words beside the box, keep and send: the gold one is in use, a click picks the
 	-- other (so does Tab in the box). Once the number is saved the row shows only that one.
@@ -1204,18 +1225,21 @@ local function BuildFrame()
 	end
 	frame.words = words
 	local function Leave()
-		for _, word in pairs(words) do
-			if word:IsShown() and word:IsMouseOver() == true then
-				return -- the click on the word comes next
-			end
-		end
 		if state.keeping then
 			state.keeping, state.keepMode = nil, nil
 			Panel.Refresh()
 		end
 	end
 	keep:SetScript("OnEscapePressed", Leave)
-	keep:SetScript("OnEditFocusLost", Leave)
+	-- A click elsewhere saves what was typed, like Enter. Only Escape drops it.
+	keep:SetScript("OnEditFocusLost", function()
+		for _, word in pairs(words) do
+			if word:IsShown() and word:IsMouseOver() == true then
+				return -- the click on the word comes next
+			end
+		end
+		Panel.CommitTyping()
+	end)
 	keep:SetScript("OnTabPressed", function()
 		Panel.SwitchMode()
 	end)
@@ -1306,6 +1330,7 @@ local function BuildFrame()
 	frame.items = items
 
 	frame:SetScript("OnHide", function()
+		Panel.CommitTyping()
 		state.armed, state.openedByMail = nil, nil
 		ns.Others.note = nil
 	end)

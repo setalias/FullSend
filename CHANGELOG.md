@@ -6,6 +6,7 @@
 - Send a set number: right-click an item, pick send beside the number box, and type how many go. The Gold line has the same choice. Keep on hand still works as before.
 
 ### Changed
+- A number typed but not entered now counts: the Send button and a click elsewhere save it first. Only Escape drops it.
 - What you select is remembered for each character, not for the whole account. Each character starts from what is saved now.
 
 ## 1.1.1

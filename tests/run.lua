@@ -246,6 +246,14 @@ test("mail list: send a set number; selections are each character's own", functi
 	eq(P.state.keepMode, "send", "and opens on send the next time")
 	P.SetKeep(ore.itemID, 0, "send")
 	eq(ns.Mail.SendFor(me)[ore.itemID], nil, "0 takes it off")
+	-- Typed but not entered: the Send click saves it first, so the number counts.
+	P.EditKeep(ore.itemID, "send")
+	eq(P.CommitTyping("7"), true)
+	eq(ns.Mail.SendFor(me)[ore.itemID], 7, "saved as Enter would")
+	eq(P.state.keeping, nil)
+	eq(P.CommitTyping("9"), false, "nothing being typed: nothing changes")
+	eq(ns.Mail.SendFor(me)[ore.itemID], 7)
+	P.SetKeep(ore.itemID, 0, "send")
 	-- Saved before selections were per character: every character starts from a copy.
 	ns.db.mail.sets["Banker-Testrealm"] = { ORE = true }
 	ns.db.mail.folded.ORE = true
