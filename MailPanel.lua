@@ -895,7 +895,7 @@ local function BuildFrame()
 		buttons = {
 			{ "", 200, function()
 				Panel.SendClick()
-			end },
+			end, primary = true },
 		},
 	})
 	frame = panel.frame
