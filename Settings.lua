@@ -30,7 +30,7 @@ local function BuildMail(page)
 	})
 	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
 		L["Only when there's something to mail. Pick who gets it, select what goes."])
-	if not ns.builtIn then -- built into BagsNasty it has no minimap button of its own
+	if ns.ownButton then -- not built into BagsNasty, nor beside one that has the only button
 		page:Check(L["Show the minimap button"], nil, function()
 			return not ns.db.minimapHide
 		end, function(v)
@@ -180,8 +180,8 @@ function Settings.Setup()
 	end, host = "BagsNasty", pages = PAGES, db = function()
 		return ns.db
 	end })
-	if ns.builtIn then
-		return -- BagsNasty's menu is the only door: no minimap button of its own
+	if not ns.ownButton then
+		return -- BagsNasty's button is the one door
 	end
 	Settings.minimap = Kit.NewMinimapButton({
 		name = "FullSend",

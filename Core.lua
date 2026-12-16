@@ -28,6 +28,9 @@ if BUILT_IN then
 	top.FullSend = ns
 end
 ns.builtIn = BUILT_IN
+-- True when this copy has a minimap button of its own: the addon of its own, unless a BagsNasty
+-- that lists FullSend in its menu runs too (2.9 or later: one button for the bag addons).
+ns.ownButton = not BUILT_IN and not (type(_G.BagsNastyAPI) == "table" and _G.BagsNastyAPI.HostsMenus == true)
 
 ns.ADDON = ADDON
 ns.TITLE = "FullSend"
