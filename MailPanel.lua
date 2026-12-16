@@ -1620,7 +1620,7 @@ function Panel.Intro(force)
 		local card
 		card = host.Card({ name = "FullSendIntro", lines = { text }, links = {
 			{ L["Turn off"], Off },
-			{ Kit.L["Close"], function()
+			{ Kit.L.Close, function() -- the kit's own word, already translated
 				card:Hide()
 			end },
 		} })
