@@ -238,7 +238,7 @@ test("built into BagsNasty: a one-time note at the first mailbox, with a button 
 	intro:Hide()
 	SlashCmdList.FULLSEND("intro")
 	ok(P.IntroShown() == intro, "the same note again")
-	ok(intro.text:GetText():find("comes with BagsNasty", 1, true), "its first text")
+	ok(intro.text:GetText():find("included with BagsNasty", 1, true), "its first text")
 	ns.db.mailEnabled = true
 	ns.builtIn = false
 end)
