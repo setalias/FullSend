@@ -234,6 +234,12 @@ test("built into BagsNasty: a one-time note at the first mailbox, with a button 
 	eq(ns.db.mailEnabled, false)
 	eq(P.IsShown(), false, "the list closes")
 	ok(intro.text:GetText():find("is off", 1, true), "says how to turn it back on")
+	-- /fs intro shows it again, whatever was seen; with the list off there is nothing to turn off.
+	intro:Hide()
+	SlashCmdList.FULLSEND("intro")
+	ok(P.IntroShown() == intro, "the same note again")
+	ok(intro.text:GetText():find("comes with BagsNasty", 1, true), "its first text")
+	ns.db.mailEnabled = true
 	ns.builtIn = false
 end)
 
