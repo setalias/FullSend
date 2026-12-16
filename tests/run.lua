@@ -213,32 +213,35 @@ test("mail list: keep some on hand, only the excess goes", function()
 	eq(ns.Mail.KeepFor(ns.MailBox.Me().key)[ore.itemID], nil, "0 takes the limit off")
 end)
 
-test("built into BagsNasty: a one-time note at the first mailbox, with a button that turns the list off", function()
+test("built into BagsNasty: a one-time note at the first Send Mail tab, with a button that turns the list off", function()
 	local ns = Mock.Login(MailWorld())
 	local P = ns.MailPanel
 	-- The addon of its own never shows it.
 	Mock.Fire("MAIL_SHOW")
+	P.OnSendTab(true)
 	eq(P.IntroShown(), nil, "not for the standalone addon")
 	eq(ns.db.introSeen, nil)
-	-- The built-in copy: once, at the first mailbox.
+	P.Hide()
+	-- The built-in copy: not at the mailbox, once at the Send Mail tab.
 	ns.builtIn = true
 	ok(P.IntroDue())
 	Mock.Fire("MAIL_SHOW")
+	eq(P.IntroShown(), nil, "the mailbox alone does not show it")
+	P.OnSendTab(true)
 	local intro = P.IntroShown()
-	ok(intro, "shown at the mailbox")
+	ok(intro, "shown at the Send Mail tab")
+	ok(intro.text:GetText():find("included with BagsNasty", 1, true), "sandy's line")
 	eq(ns.db.introSeen, true, "remembered for the account")
 	ok(not P.IntroDue(), "never again")
-	-- Its button turns the mail list off, as the power button does, and says how to get it back.
+	-- Its button turns the mail list off, as the power button does, and closes the note.
 	P.Show()
 	intro.buttons[1]:GetScript("OnClick")(intro.buttons[1])
 	eq(ns.db.mailEnabled, false)
 	eq(P.IsShown(), false, "the list closes")
-	ok(intro.text:GetText():find("is off", 1, true), "says how to turn it back on")
-	-- /fs intro shows it again, whatever was seen; with the list off there is nothing to turn off.
-	intro:Hide()
+	eq(P.IntroShown(), nil, "and the note")
+	-- /fs intro shows it again, whatever was seen.
 	SlashCmdList.FULLSEND("intro")
 	ok(P.IntroShown() == intro, "the same note again")
-	ok(intro.text:GetText():find("included with BagsNasty", 1, true), "its first text")
 	ns.db.mailEnabled = true
 	ns.builtIn = false
 end)
