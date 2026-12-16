@@ -8,7 +8,7 @@
 ### Changed
 - The people list opens on the first tab that has names. A new player with no favorites, alts or friends yet lands on Guild.
 
-## 1.2.0
+## 1.1.2
 
 ### Added
 - Send a set number: right-click an item, pick send beside the number box, and type how many go. The Gold line has the same choice. Keep on hand still works as before.
