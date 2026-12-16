@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1
 
 ### Changed
 - Where things always go (right-click a category, or Shift + right-click an item) is now remembered per character, like the rest of what each character sends. Each character starts from the routes it had before, so nothing is lost.
