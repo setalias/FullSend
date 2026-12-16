@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Right-click an item in the mail list: the number you type is now an amount to send, unless the item already has a keep number. The two words beside the box read "send" then "keep".
+- Right-click an item in the mail list: the number you type is now an amount to send, unless the item already has a keep number. The two words beside the box read "send" then "keep". Right-click the item again while the box is open to switch between them.
 
 ## 1.2.1
 
