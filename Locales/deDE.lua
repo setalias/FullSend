@@ -1,6 +1,7 @@
 -- FullSend: German (deDE). Keys are the English texts in the code; a missing
 -- line falls back to English. Machine-assisted: a native speaker check is welcome.
-local _, ns = ...
+local _, top = ...
+local ns = top.FullSend or top -- its own table when built into BagsNasty (Core.lua)
 ns.AddLocale("deDE", {
 	["%d stacks in %d letters."] = "%d Stapel in %d Briefen.",
 	["%d stacks in 1 letter."] = "%d Stapel in 1 Brief.",

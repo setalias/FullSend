@@ -16,7 +16,8 @@
 -- What is listed and what is held back is Mail.lua's call; reading people and sending is
 -- MailBox.lua's.
 
-local _, ns = ...
+local _, top = ...
+local ns = top.FullSend or top -- its own table when built into BagsNasty (Core.lua)
 
 local Kit = LibStub("ForeverKit-1")
 local L = ns.L

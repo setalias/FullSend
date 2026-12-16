@@ -30,7 +30,8 @@
 --   goldInCopper = true                       gold/goldSend are copper (before 1.2.1 they were whole gold)
 --   manual = true                             this client wants a click for every letter
 
-local _, ns = ...
+local _, top = ...
+local ns = top.FullSend or top -- its own table when built into BagsNasty (Core.lua)
 local L = ns.L
 
 local Mail = {}

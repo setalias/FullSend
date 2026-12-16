@@ -8,7 +8,8 @@
 -- (in the panel and in /fs log, never in chat). If this client refuses a letter that no click
 -- started, FullSend remembers that and asks for one click per letter from then on.
 
-local _, ns = ...
+local _, top = ...
+local ns = top.FullSend or top -- its own table when built into BagsNasty (Core.lua)
 local L = ns.L
 
 local Box = {}

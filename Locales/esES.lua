@@ -1,6 +1,7 @@
 -- FullSend: Spanish (esES). Keys are the English texts in the code; a missing
 -- line falls back to English. Machine-assisted: a native speaker check is welcome.
-local _, ns = ...
+local _, top = ...
+local ns = top.FullSend or top -- its own table when built into BagsNasty (Core.lua)
 ns.AddLocale("esES", {
 	["%d stacks in %d letters."] = "%d montones en %d cartas.",
 	["%d stacks in 1 letter."] = "%d montones en 1 carta.",

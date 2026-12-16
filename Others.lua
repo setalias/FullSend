@@ -10,7 +10,8 @@
 -- switches were on), so only those come back. db.takeOver = false leaves every helper alone.
 -- Nothing here reads another addon's files or frames beyond its saved on/off switch.
 
-local _, ns = ...
+local _, top = ...
+local ns = top.FullSend or top -- its own table when built into BagsNasty (Core.lua)
 local L = ns.L
 
 local Others = {}

@@ -6,6 +6,7 @@
 - Money now counts gold, silver and copper. A character with less than 1 gold can still mail what it has. The line is now called "Gold, silver and copper", and clicking it opens three boxes, one for each coin, like the game's own mail.
 
 ### Changed
+- FullSend is also built into BagsNasty (from BagsNasty 2.9). This addon is still its own download: when both are installed, this one runs and keeps your settings.
 - With BagsNasty installed, FullSend's settings sit in BagsNasty's menu under their own heading, with the power button beside it. One window for the bag addons. Without BagsNasty nothing changes.
 - The people list opens on the first tab that has names. A new player with no favorites, alts or friends yet lands on Guild.
 

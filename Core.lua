@@ -9,9 +9,25 @@
 --     It is an exact copy, synced from the BagsNasty repository and never edited here. This file
 --     gives it the helpers, saved table, events and scan scheduler BagsNasty's Core.lua gives it.
 -- QuestieDB is read at runtime when installed; none of its data is bundled.
+--
+-- FullSend ships two ways: as its own addon (folder FullSend, saved in FullSendDB) and built
+-- into BagsNasty (folder BagsNasty\Libs\FullSend, saved in BagsNastyDB.fullsend). Built in, it
+-- keeps everything in a table of its own (BagsNasty's namespace .FullSend), so nothing of
+-- BagsNasty's is overwritten; what it does not define itself (the engine, Compat) it reads from
+-- BagsNasty's. Only one copy runs: the addon of its own wins, and the built-in copy stays asleep.
+-- The built-in copy has no minimap button and no window of its own: its pages sit in
+-- BagsNasty's menu under the FullSend heading, with the power button.
 
-local ADDON, ns = ...
+local ADDON, top = ...
 local Kit = LibStub("ForeverKit-1")
+
+local BUILT_IN = ADDON ~= "FullSend"
+local ns = top
+if BUILT_IN then
+	ns = setmetatable({}, { __index = top })
+	top.FullSend = ns
+end
+ns.builtIn = BUILT_IN
 
 ns.ADDON = ADDON
 ns.TITLE = "FullSend"
@@ -36,7 +52,8 @@ ns.InCombat = Kit.InCombat
 ns.Now = Kit.Now
 
 -- Where the addon's textures live.
-ns.MEDIA = "Interface\\AddOns\\FullSend\\media\\"
+ns.MEDIA = BUILT_IN and ("Interface\\AddOns\\" .. ADDON .. "\\Libs\\FullSend\\media\\")
+	or "Interface\\AddOns\\FullSend\\media\\"
 -- The addon's painted icon where the kit has one, else the addon's own art.
 ns.ICON = (Kit.BadgeIcon and Kit.BadgeIcon("FullSend")) or (ns.MEDIA .. "icon")
 
@@ -208,15 +225,27 @@ end
 
 -- Fills in missing settings. What BagsNasty's mail list saved is brought over once
 -- (ns.ImportFromBagsNasty). A database from a newer or unknown format is set aside (kept under
--- `previous`), so a bad file can never break loading.
-function ns.InitDB()
+-- `previous`), so a bad file can never break loading. The built-in copy saves inside
+-- BagsNasty's settings (host.fullsend).
+function ns.InitDB(host)
 	local db = FullSendDB
-	if type(db) ~= "table" then
+	if BUILT_IN then
+		db = type(host.fullsend) == "table" and host.fullsend or {}
+	elseif type(db) ~= "table" then
 		-- The addon's first name was GetSent. Its saved table can only be read while that old
 		-- copy is still installed and enabled: everything in it comes over, once.
 		local old = _G.GetSentDB
-		db = type(old) == "table" and Copy(old) or {}
-		db.fromGetSent = type(old) == "table" or nil
+		-- Used built into BagsNasty before this addon was installed: those settings come over.
+		local builtIn = type(BagsNastyDB) == "table" and BagsNastyDB.fullsend
+		if type(old) == "table" then
+			db = Copy(old)
+			db.fromGetSent = true
+		elseif type(builtIn) == "table" then
+			db = Copy(builtIn)
+			db.fromBuiltIn = true
+		else
+			db = {}
+		end
 	end
 	if db.version ~= nil and db.version ~= ns.DB_VERSION then
 		db = { previous = db }
@@ -231,7 +260,11 @@ function ns.InitDB()
 			db[key] = value
 		end
 	end
-	FullSendDB = db
+	if BUILT_IN then
+		host.fullsend = db
+	else
+		FullSendDB = db
+	end
 	ns.db = db
 	return db
 end
@@ -415,37 +448,34 @@ local function SayMoved()
 	ns.Print(L["FullSend is the new name of GetSent. Your settings came over. Type /reload to finish, then delete the old GetSent folder."]) -- luacheck: no max line length
 end
 
-SLASH_FULLSEND1 = "/fullsend"
-SLASH_FULLSEND2 = "/fs"
-SLASH_FULLSEND3 = "/gs" -- the commands of the addon's first name still work
-SLASH_FULLSEND4 = "/getsent"
-SlashCmdList.FULLSEND = function(text)
-	if ns.waiting then
-		SayMoved()
-		return
+-- The slash commands, for the copy that runs.
+local function Commands()
+	SLASH_FULLSEND1 = "/fullsend"
+	SLASH_FULLSEND2 = "/fs"
+	SLASH_FULLSEND3 = "/gs" -- the commands of the addon's first name still work
+	SLASH_FULLSEND4 = "/getsent"
+	SlashCmdList.FULLSEND = function(text)
+		if ns.waiting then
+			SayMoved()
+			return
+		end
+		local word = (type(text) == "string" and text or ""):lower():match("^%s*(%S*)")
+		local run = COMMANDS[word] or COMMANDS.help
+		local ok, err = pcall(run)
+		if not ok then
+			ns.Fault("command: " .. tostring(err))
+		end
 	end
-	local word = (type(text) == "string" and text or ""):lower():match("^%s*(%S*)")
-	local run = COMMANDS[word] or COMMANDS.help
-	local ok, err = pcall(run)
-	if not ok then
-		ns.Fault("command: " .. tostring(err))
-	end
+end
+if not BUILT_IN then
+	Commands()
 end
 
 -- -------------------------------------------------------------------- login
 
-ns.On("PLAYER_LOGIN", function()
-	ns.InitDB()
-	if ns.OldCopyRuns() then
-		local disable = _G.C_AddOns and _G.C_AddOns.DisableAddOn
-		if type(disable) == "function" then
-			pcall(disable, "GetSent")
-		end
-		ns.waiting = true
-		ns.Log("GetSent (the old name) is installed too: settings taken over, GetSent switched off for the next login.")
-		SayMoved()
-		return
-	end
+-- Starts the copy that runs: the mail list, its settings pages, the scans.
+local function Start()
+	ns.running = true
 	for _, module in ipairs({ ns.Settings, ns.MailBox, ns.Others, ns.MailPanel }) do
 		local ok, err = pcall(module.Setup)
 		if not ok then
@@ -489,4 +519,34 @@ ns.On("PLAYER_LOGIN", function()
 		ns.Notify("LOGIN") -- the engine's own modules start (quest data, what was learned)
 	end
 	ns.RequestScan()
-end)
+end
+
+-- The addon of its own starts at login.
+if not BUILT_IN then
+	ns.On("PLAYER_LOGIN", function()
+		ns.InitDB()
+		if ns.OldCopyRuns() then
+			local disable = _G.C_AddOns and _G.C_AddOns.DisableAddOn
+			if type(disable) == "function" then
+				pcall(disable, "GetSent")
+			end
+			ns.waiting = true
+			ns.Log("GetSent (the old name) is installed too: settings taken over, GetSent switched off for the next login.")
+			SayMoved()
+			return
+		end
+		Start()
+	end)
+end
+
+-- BagsNasty calls this at login with its saved settings. The built-in copy starts only when
+-- neither the FullSend addon nor its old GetSent copy is loaded. Returns true when it started.
+function ns.StartBuiltIn(host)
+	if not BUILT_IN or ns.running or type(host) ~= "table" or Kit.IsAddOnLoaded("FullSend") or ns.OldCopyRuns() then
+		return false
+	end
+	ns.InitDB(host)
+	Commands()
+	Start()
+	return true
+end

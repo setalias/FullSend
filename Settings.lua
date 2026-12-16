@@ -1,7 +1,8 @@
 -- FullSend's settings window (the kit's), its minimap button and its place in the other Forever
 -- addons' switcher. One heading, "FullSend", with a power button that turns the mail list off.
 
-local _, ns = ...
+local _, top = ...
+local ns = top.FullSend or top -- its own table when built into BagsNasty (Core.lua)
 local L = ns.L
 local Kit = LibStub("ForeverKit-1")
 
@@ -29,12 +30,14 @@ local function BuildMail(page)
 	})
 	page:Toggle("mailOpen", L["Open the mail list at the Send Mail tab"],
 		L["Only when there's something to mail. Pick who gets it, select what goes."])
-	page:Check(L["Show the minimap button"], nil, function()
-		return not ns.db.minimapHide
-	end, function(v)
-		ns.db.minimapHide = not v
-		Settings.UpdateMinimap()
-	end)
+	if not ns.builtIn then -- built into BagsNasty it has no minimap button of its own
+		page:Check(L["Show the minimap button"], nil, function()
+			return not ns.db.minimapHide
+		end, function(v)
+			ns.db.minimapHide = not v
+			Settings.UpdateMinimap()
+		end)
+	end
 	-- Only with EllesmereUI or NaowhForever installed: their mail helpers open where the list does.
 	local others = ns.Others.Present()
 	if #others > 0 then
@@ -100,8 +103,9 @@ function Settings.Window()
 			db = function()
 				return ns.db
 			end,
-			header = { texture = ns.MEDIA .. "banner", width = BANNER_W, height = BANNER_H, texWidth = 1024,
-				texHeight = 512, margin = 4, x = 8, fadeFrom = 0.7 },
+			-- The banner ships with the addon of its own; the copy inside BagsNasty has none.
+			header = ns.builtIn and { text = "FullSend" } or { texture = ns.MEDIA .. "banner", width = BANNER_W,
+				height = BANNER_H, texWidth = 1024, texHeight = 512, margin = 4, x = 8, fadeFrom = 0.7 },
 			pages = PAGES,
 			onError = ns.Fault,
 			version = Kit.Version(ns.ADDON),
@@ -176,6 +180,9 @@ function Settings.Setup()
 	end, host = "BagsNasty", pages = PAGES, db = function()
 		return ns.db
 	end })
+	if ns.builtIn then
+		return -- BagsNasty's menu is the only door: no minimap button of its own
+	end
 	Settings.minimap = Kit.NewMinimapButton({
 		name = "FullSend",
 		icon = ns.ICON,
