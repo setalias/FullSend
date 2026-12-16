@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- An item you carry as separate copies (two bags of one kind, for example) with "send 1" set: one goes, and only that one is lit in the list. Before, each copy was marked "send 1" and each would have gone. A keep number is shared over the copies the same way.
+
 ### Changed
 - Settings: the section "Kinds in the list" is now called "Categories".
 

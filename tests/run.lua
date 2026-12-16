@@ -213,6 +213,66 @@ test("mail list: keep some on hand, only the excess goes", function()
 	eq(ns.Mail.KeepFor(ns.MailBox.Me().key)[ore.itemID], nil, "0 takes the limit off")
 end)
 
+test("mail list: a send or keep number is for the item, shared over its separate copies", function()
+	local ns = Mock.Login(MailWorld())
+	-- The ore a second time as a group of its own, the way two bags of one kind are listed.
+	local snap, ore = {}, nil
+	for k, v in pairs(ns.snapshot) do
+		snap[k] = v
+	end
+	snap.groups = {}
+	for i, g in ipairs(ns.snapshot.groups) do
+		snap.groups[i] = g
+		if g.itemID == 2770 then
+			ore = g
+		end
+	end
+	local twin = {}
+	for k, v in pairs(ore) do
+		twin[k] = v
+	end
+	twin.key = tostring(ore.key) .. "~2"
+	twin.stacks = { { bag = 1, slot = 1, count = 20, isBound = false, icon = ore.stacks[1].icon } }
+	twin.count = 20
+	snap.groups[#snap.groups + 1] = twin
+	local function Ore(plan)
+		local rows = {}
+		for _, cat in ipairs(plan.categories) do
+			for _, row in ipairs(cat.rows) do
+				if row.itemID == 2770 then
+					rows[#rows + 1] = row
+				end
+			end
+		end
+		return rows
+	end
+	-- Send 5: five go from the first copy, the other stays listed, idle.
+	local rows = Ore(ns.Mail.Plan(snap, { ORE = true }, {}, nil, nil, { send = { [2770] = 5 } }))
+	eq(#rows, 2)
+	eq(rows[1].count, 5)
+	eq(rows[1].rest, nil)
+	eq(rows[2].count, 0, "not five more")
+	eq(rows[2].stacks, 0)
+	eq(rows[2].rest, true, "the copy that stays goes dim")
+	-- Send 25: the first copy whole, five of the second.
+	rows = Ore(ns.Mail.Plan(snap, { ORE = true }, {}, nil, nil, { send = { [2770] = 25 } }))
+	eq(rows[1].count + rows[2].count, 25)
+	eq(rows[2].rest, nil)
+	-- Keep: the number is kept once, not once per copy.
+	local carried = 0
+	for _, g in ipairs(snap.groups) do
+		if g.itemID == 2770 then
+			for _, st in ipairs(g.stacks) do
+				carried = carried + st.count
+			end
+		end
+	end
+	rows = Ore(ns.Mail.Plan(snap, { ORE = true }, {}, nil, { [2770] = 10 }))
+	local free = Ore(ns.Mail.Plan(snap, { ORE = true }, {}))
+	local kept = (free[1].count + free[2].count) - (rows[1].count + rows[2].count)
+	ok(kept <= 10 and carried - (rows[1].count + rows[2].count) >= 10, "ten stay, the rest goes")
+end)
+
 test("mail list: send a set number; selections are each character's own", function()
 	local ns = Mock.Login(MailWorld())
 	local base = ns.Mail.Plan(ns.snapshot, { ORE = true }, {})
