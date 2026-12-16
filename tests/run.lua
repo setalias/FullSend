@@ -213,6 +213,30 @@ test("mail list: keep some on hand, only the excess goes", function()
 	eq(ns.Mail.KeepFor(ns.MailBox.Me().key)[ore.itemID], nil, "0 takes the limit off")
 end)
 
+test("built into BagsNasty: a one-time note at the first mailbox, with a button that turns the list off", function()
+	local ns = Mock.Login(MailWorld())
+	local P = ns.MailPanel
+	-- The addon of its own never shows it.
+	Mock.Fire("MAIL_SHOW")
+	eq(P.IntroShown(), nil, "not for the standalone addon")
+	eq(ns.db.introSeen, nil)
+	-- The built-in copy: once, at the first mailbox.
+	ns.builtIn = true
+	ok(P.IntroDue())
+	Mock.Fire("MAIL_SHOW")
+	local intro = P.IntroShown()
+	ok(intro, "shown at the mailbox")
+	eq(ns.db.introSeen, true, "remembered for the account")
+	ok(not P.IntroDue(), "never again")
+	-- Its button turns the mail list off, as the power button does, and says how to get it back.
+	P.Show()
+	intro.buttons[1]:GetScript("OnClick")(intro.buttons[1])
+	eq(ns.db.mailEnabled, false)
+	eq(P.IsShown(), false, "the list closes")
+	ok(intro.text:GetText():find("is off", 1, true), "says how to turn it back on")
+	ns.builtIn = false
+end)
+
 test("mail list: a send or keep number is for the item, shared over its separate copies", function()
 	local ns = Mock.Login(MailWorld())
 	-- The ore a second time as a group of its own, the way two bags of one kind are listed.
