@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Gold now counts silver and copper. A character with less than 1 gold can still mail what it has, and the Gold line takes amounts like 70s or 1g 20s (a plain number is still gold).
+
+### Changed
+- The people list opens on the first tab that has names. A new player with no favorites, alts or friends yet lands on Guild.
+
 ## 1.2.0
 
 ### Added

@@ -388,9 +388,9 @@ local function SendNext()
 			gold = 0
 		end
 	end
-	-- A letter with nothing but coins is only worth its postage from one gold up (the Gold line
-	-- counts whole gold too); smaller change waits for the next letter with items.
-	if attached == 0 and gold < 10000 then
+	-- A letter with nothing but coins goes from one silver up (a character with only 70s can still
+	-- send it); a few copper waits for the next letter with items.
+	if attached == 0 and gold < 100 then
 		return End()
 	end
 	job.gold = gold

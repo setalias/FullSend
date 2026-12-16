@@ -322,8 +322,8 @@ test("mail gold: an alt gets what is over the kept amount, in the last letter", 
 	P.Show()
 	P.PickRecipient("Banker", "alts")
 	eq(P.SendsGold(), false, "nothing set: no gold goes")
-	P.SetGold(40)
-	eq(P.SpareGold(), 60)
+	P.SetGold(400000)
+	eq(P.SpareGold(), 600000)
 	P.ToggleCategory("ORE")
 	P.SendClick()
 	local letter = Mock.state.mail.sent[1]
@@ -346,12 +346,12 @@ test("mail gold: an alt gets what is over the kept amount, in the last letter", 
 	eq(Mock.state.mail.sent[#Mock.state.mail.sent].money, 500000 - 400000 - 30)
 	eq(#Mock.state.mail.sent[#Mock.state.mail.sent].items, 0)
 	Mock.Fire("MAIL_SEND_SUCCESS")
-	-- Less than one gold over: no letter is spent on small change.
+	-- Less than one silver over: no letter is spent on a few copper.
 	local before = #Mock.state.mail.sent
-	eq(ns.MailBox.Start("Banker", {}, Mock.state.money - 5000), true)
+	eq(ns.MailBox.Start("Banker", {}, Mock.state.money - 80), true)
 	Mock.RunTimers()
 	eq(ns.MailBox.Job(), nil)
-	eq(#Mock.state.mail.sent, before, "50s over the kept amount: nothing mailed")
+	eq(#Mock.state.mail.sent, before, "50c over the kept amount and postage: nothing mailed")
 	P.SetGold(nil)
 	eq(P.Gold(), nil)
 	-- Send a set amount instead: that much goes, never more than is there.
@@ -359,21 +359,93 @@ test("mail gold: an alt gets what is over the kept amount, in the last letter", 
 	P.EditKeep("gold")
 	eq(P.state.keepMode, "keep")
 	P.SwitchMode("send")
-	P.SetGold(20, P.state.keepMode)
-	eq(P.GoldSend(), 20)
+	P.CommitTyping("20")
+	eq(P.GoldSend(), 200000, "a bare number is gold")
 	eq(P.Gold(), nil, "one number or the other")
-	eq(P.SpareGold(), 20)
+	eq(P.SpareGold(), 200000)
 	eq(P.SendsGold(), true)
 	P.SendClick()
 	eq(Mock.state.mail.sent[#Mock.state.mail.sent].money, 200000, "20g, postage on top")
 	Mock.Fire("MAIL_SEND_SUCCESS")
 	Mock.RunTimers()
-	P.SetGold(900, "send")
-	eq(P.SpareGold(), math.floor(Mock.state.money / 10000), "no more than the character has")
+	P.SetGold(9000000, "send")
+	eq(P.SpareGold(), Mock.state.money, "no more than the character has")
 	P.EditKeep("gold")
 	eq(P.state.keepMode, "send", "opens on send the next time")
 	P.SetGold(0, "send")
 	eq(P.SendsGold(), false, "0 sends none")
+end)
+
+test("mail gold: silver and copper count; a character with only 70s can mail it", function()
+	local state = MailWorld()
+	state.money = 7000 -- 70s
+	local ns = Mock.Login(state)
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde", classFile = "WARRIOR", level = 1 } }
+	local M, P = ns.Mail, ns.MailPanel
+	eq(M.ParseMoney("70s"), 7000)
+	eq(M.ParseMoney("1g 20s 5c"), 12005)
+	eq(M.ParseMoney("1g20s"), 12000)
+	eq(M.ParseMoney("12"), 120000, "a bare number is gold")
+	eq(M.ParseMoney("0.5"), 5000)
+	eq(M.ParseMoney("5 po 3 pa"), 50300, "French coin letters")
+	eq(M.ParseMoney("3k"), 3, "German copper")
+	eq(M.ParseMoney(""), nil)
+	eq(M.ParseMoney("lots"), nil)
+	eq(M.ParseMoney("5x"), nil)
+	eq(M.MoneyInput(12005), "1g 20s 5c")
+	eq(M.MoneyInput(7000), "70s")
+	eq(M.MoneyInput(0), "0")
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.PickRecipient("Banker", "alts")
+	P.EditKeep("gold")
+	P.CommitTyping("0") -- keep nothing: all of it goes
+	eq(P.Gold(), 0)
+	eq(P.SpareGold(), 7000, "70s goes")
+	eq(P.SendsGold(), true)
+	P.SendClick()
+	local letter = Mock.state.mail.sent[#Mock.state.mail.sent]
+	ok(letter, "a letter went")
+	eq(letter.money, 7000 - 30 * math.max(1, #letter.items), "70s less this letter's postage")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	-- Send a silver amount.
+	Mock.state.money = 7000
+	P.EditKeep("gold")
+	P.SwitchMode("send")
+	P.CommitTyping("25s")
+	eq(P.GoldSend(), 2500)
+	eq(P.SpareGold(), 2500)
+end)
+
+test("mail gold: amounts saved as whole gold become copper", function()
+	local state = MailWorld()
+	local ns = Mock.Login(state)
+	ns.db.mail = { gold = { ["A-Testrealm"] = 40 }, goldSend = { ["B-Testrealm"] = 3 } }
+	local db = ns.Mail.DB()
+	eq(db.gold["A-Testrealm"], 400000)
+	eq(db.goldSend["B-Testrealm"], 30000)
+	eq(ns.Mail.DB().gold["A-Testrealm"], 400000, "only once")
+end)
+
+test("mail people: the list opens on the first tab with names", function()
+	local state = MailWorld()
+	local ns = Mock.Login(state)
+	local P = ns.MailPanel
+	local Box = ns.MailBox
+	local had = { alts = Box.Alts, friends = Box.Friends, guild = Box.Guild }
+	Box.Alts = function() return {} end
+	Box.Friends = function() return {} end
+	Box.Guild = function() return { { name = "Guildie" } } end
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	eq(P.state.tab, "guild", "no favorites, alts or friends: Guild")
+	P.Hide()
+	Box.Friends = function() return { { name = "Pal" } } end
+	P.Show()
+	eq(P.state.tab, "friends")
+	P.Hide()
+	Box.Alts, Box.Friends, Box.Guild = had.alts, had.friends, had.guild
 end)
 
 test("mail search: typing looks through every tab; Mail can be turned off", function()
@@ -908,7 +980,7 @@ test("mail gold: a letter the client blocked takes its gold along on the click t
 	Mock.Fire("MAIL_SHOW")
 	P.Show()
 	P.PickRecipient("Banker", "alts")
-	P.SetGold(40)
+	P.SetGold(400000)
 	P.ToggleCategory("ORE")
 	Mock.state.mail.blocked = true
 	P.SendClick()

@@ -25,8 +25,9 @@
 --   friends[realm .. "-" .. faction] = { [name] = { level } }  Battle.net friends seen playing here
 --   favs[realm .. "-" .. faction] = { [name] = { classFile, level } }  starred friends and guild members
 --   routes[realm .. "-" .. faction] = { [kind] = name, ["item:" .. id] = name }  what always goes to whom
---   goldSend["Name-Realm" of the sender] = n  that character sends n gold to the alt it mails
---   gold["Name-Realm" of the sender] = n      that character keeps n gold; the rest goes to the alt it mails
+--   goldSend["Name-Realm" of the sender] = n  that character sends n copper to the alt it mails
+--   gold["Name-Realm" of the sender] = n      that character keeps n copper; the rest goes to the alt it mails
+--   goldInCopper = true                       gold/goldSend are copper (before 1.2.1 they were whole gold)
 --   manual = true                             this client wants a click for every letter
 
 local _, ns = ...
@@ -385,7 +386,78 @@ function Mail.DB()
 			db.mail[key] = {}
 		end
 	end
+	if not db.mail.goldInCopper then
+		-- Saved before silver and copper counted: whole gold, now copper.
+		for _, key in ipairs({ "gold", "goldSend" }) do
+			for who, n in pairs(db.mail[key]) do
+				db.mail[key][who] = tonumber(n) and math.floor(tonumber(n) * 10000) or nil
+			end
+		end
+		db.mail.goldInCopper = true
+	end
 	return db.mail
+end
+
+-- ----------------------------------------------------------------- money typed in
+
+-- What each coin word or letter means: gold, silver or copper. The game's own symbols come
+-- first (German writes copper "k"), then the usual English, French and Spanish ones.
+local function CoinWords()
+	local words = {}
+	local function Add(symbol, copper)
+		if type(symbol) == "string" and symbol ~= "" then
+			words[symbol:lower()] = copper
+		end
+	end
+	for symbol, copper in pairs({ g = 10000, s = 100, c = 1, k = 1, po = 10000, pa = 100, pc = 1, o = 10000,
+		p = 100 }) do
+		Add(symbol, copper)
+	end
+	Add(_G.GOLD_AMOUNT_SYMBOL, 10000)
+	Add(_G.SILVER_AMOUNT_SYMBOL, 100)
+	Add(_G.COPPER_AMOUNT_SYMBOL, 1)
+	return words
+end
+
+-- Money typed in the number box, as copper: "70s", "1g 20s", "5c", "1g20s5c"; a bare number is
+-- gold ("12", "1.5"). nil when it cannot be read; empty text is nil too.
+function Mail.ParseMoney(text)
+	text = type(text) == "string" and text:lower():gsub(",", "."):gsub("^%s+", ""):gsub("%s+$", "") or ""
+	if text == "" then
+		return nil
+	end
+	local bare = tonumber(text)
+	if bare then
+		return bare >= 0 and math.floor(bare * 10000 + 0.5) or nil
+	end
+	local words, copper, rest = CoinWords(), 0, text
+	for number, word in text:gmatch("(%d+)%s*(%a+)") do
+		local each = words[word]
+		if not each then
+			return nil
+		end
+		copper = copper + tonumber(number) * each
+	end
+	rest = rest:gsub("%d+%s*%a+", ""):gsub("%s", "")
+	if rest ~= "" or not text:find("%d") then
+		return nil
+	end
+	return copper
+end
+
+-- Copper as plain text to type over ("1g 20s", "70s", "5c"), zero coins left out; the game's coin
+-- letters where it has them.
+function Mail.MoneyInput(copper)
+	copper = math.floor(tonumber(copper) or 0)
+	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+	local parts = {}
+	for _, coin in ipairs({ { g, _G.GOLD_AMOUNT_SYMBOL or "g" }, { s, _G.SILVER_AMOUNT_SYMBOL or "s" },
+		{ c, _G.COPPER_AMOUNT_SYMBOL or "c" } }) do
+		if coin[1] > 0 then
+			parts[#parts + 1] = coin[1] .. coin[2]
+		end
+	end
+	return #parts > 0 and table.concat(parts, " ") or "0"
 end
 
 -- What a character keeps on hand: { [itemID] = n }, saved per sending character ("Name-Realm").

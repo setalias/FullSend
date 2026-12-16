@@ -49,6 +49,22 @@ Panel.state = state
 
 -- ----------------------------------------------------------------- what to show
 
+-- The first tab, in tab order, that lists anybody (search ignored); Alts when none does.
+function Panel.FirstFilledTab()
+	local search = state.search
+	state.search = nil
+	local found
+	for _, def in ipairs(TABS) do
+		state.tab = def.key
+		if #Panel.People() > 0 then
+			found = def.key
+			break
+		end
+	end
+	state.search = search
+	return found or "alts"
+end
+
 -- The names of the tab in view, filtered by the search box.
 function Panel.People()
 	local Box = ns.MailBox
@@ -175,15 +191,15 @@ function Panel.SetKeep(itemID, n, mode)
 	Panel.Refresh()
 end
 
--- The gold this character keeps when it mails one of your alts (the rest goes along), or nil
--- when no gold is sent.
+-- The money (copper) this character keeps when it mails one of your alts (the rest goes along),
+-- or nil when no gold is sent.
 function Panel.Gold()
 	local me = ns.MailBox.Me()
 	return me.key and tonumber(ns.Mail.DB().gold[me.key]) or nil
 end
 
--- The gold this character sends each time it mails one of your alts (no more than it has), or
--- nil when it keeps an amount instead or sends none.
+-- The money (copper) this character sends each time it mails one of your alts (no more than it
+-- has), or nil when it keeps an amount instead or sends none.
 function Panel.GoldSend()
 	local me = ns.MailBox.Me()
 	return me.key and tonumber(ns.Mail.DB().goldSend[me.key]) or nil
@@ -195,25 +211,25 @@ function Panel.SendsGold()
 		and ns.Mail.Complete(state.to, ns.MailBox.Me())
 end
 
--- The gold that would go now (before postage): the set amount, or what the character has over
--- the kept amount.
+-- The money (copper, silver and copper count) that would go now, before postage: the set
+-- amount, or what the character has over the kept amount.
 function Panel.SpareGold()
 	local keep, send, money = Panel.Gold(), Panel.GoldSend(), ns.MailBox.Money()
 	if not money then
 		return 0
 	elseif send then
-		return math.min(send, math.floor(money / 10000))
+		return math.min(send, money)
 	elseif not keep then
 		return 0
 	end
-	return math.max(math.floor(money / 10000) - keep, 0)
+	return math.max(money - keep, 0)
 end
 
--- Sets the gold number (nothing typed: no gold is sent). mode "send": that much goes (0: none).
--- Otherwise that much is kept and the rest goes (0: all of it goes).
-function Panel.SetGold(n, mode)
+-- Sets the money amount in copper (nil: no gold is sent). mode "send": that much goes (0:
+-- none). Otherwise that much is kept and the rest goes (0: all of it goes).
+function Panel.SetGold(copper, mode)
 	local me = ns.MailBox.Me()
-	n = tonumber(n)
+	local n = tonumber(copper)
 	if me.key then
 		local db = ns.Mail.DB()
 		db.gold[me.key] = (mode ~= "send" and n and n >= 0) and math.floor(n) or nil
@@ -247,11 +263,10 @@ function Panel.CommitTyping(text)
 	if text == nil and frame and frame.keepBox then
 		text = frame.keepBox:GetText()
 	end
-	local n = tonumber(text or "")
 	if what == "gold" then
-		Panel.SetGold(n, state.keepMode)
+		Panel.SetGold(ns.Mail.ParseMoney(text), state.keepMode) -- "70s", "1g 20s", a bare number is gold
 	else
-		Panel.SetKeep(what, n, state.keepMode)
+		Panel.SetKeep(what, tonumber(text or ""), state.keepMode)
 	end
 	return true
 end
@@ -665,7 +680,7 @@ local function RenderGoing(plan)
 		row:SetWidth(GOING_W - 14)
 		row.icon:SetTexture(entry.icon or ns.Compat.ItemIcon(entry.itemID))
 		if entry.gold then
-			row.text:SetText(entry.name .. " |cffaaaaaa" .. entry.count .. "g|r")
+			row.text:SetText(entry.name .. " " .. Kit.Money(entry.count))
 		else
 			local name = ns.Compat.QualityCode(entry.quality) .. ns.EscapeText(entry.name) .. "|r"
 			row.text:SetText(entry.count > 1 and (name .. " |cffaaaaaax" .. entry.count .. "|r") or name)
@@ -723,8 +738,8 @@ function Panel.SendClick()
 			last = { to = state.to, slots = {}, picked = true }
 			runs[#runs + 1] = last
 		end
-		last.keepGold = Panel.Gold() and Panel.Gold() * 10000 or nil
-		last.sendGold = Panel.GoldSend() and Panel.GoldSend() * 10000 or nil
+		last.keepGold = Panel.Gold()
+		last.sendGold = Panel.GoldSend()
 	end
 	local strangers = false -- anyone who is not your own alt wants the second click
 	for _, one in ipairs(runs) do
@@ -1008,11 +1023,12 @@ local function RenderItems(plan)
 		row.text:ClearAllPoints()
 		row.text:SetPoint("LEFT", INDENT + 20 + ROW, 0)
 		row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
-		row.text:SetText(on and (L["Gold: %dg goes"]):format(Panel.SpareGold()) or L["Gold"])
+		row.text:SetText(on and (L["Gold: %s goes"]):format(Kit.Money(Panel.SpareGold())) or L["Gold"])
 		row.text:SetAlpha(on and 1 or 0.6)
 		row.aside:ClearAllPoints()
 		row.aside:SetPoint("RIGHT", -6, 0)
-		row.aside:SetText((send and (L["send %dg"]):format(send)) or (keep and (L["keep %dg"]):format(keep))
+		row.aside:SetText((send and (L["send %s"]):format(ns.Mail.MoneyInput(send)))
+			or (keep and (L["keep %s"]):format(ns.Mail.MoneyInput(keep)))
 			or L["click to send spare gold"])
 		if state.keeping == "gold" then
 			keepRow = row
@@ -1106,7 +1122,11 @@ local function RenderItems(plan)
 			local now = state.keepMode == "send" and Panel.Send()[state.keeping] or Panel.Keep()[state.keeping]
 			if state.keeping == "gold" then
 				now = state.keepMode == "send" and Panel.GoldSend() or Panel.Gold()
+				now = now and ns.Mail.MoneyInput(now)
 			end
+			-- Gold takes coin letters ("70s", "1g 20s"); an item's number is digits only.
+			box:SetNumeric(state.keeping ~= "gold")
+			box:SetMaxLetters(state.keeping == "gold" and 16 or 5)
 			box:SetText(now and tostring(now) or "")
 			box:Show()
 			box:SetFocus()
@@ -1175,7 +1195,7 @@ local function BuildFrame()
 	local previous
 	for i, def in ipairs(TABS) do
 		local b = Kit.FlatButton(body, def.label, 70, function()
-			state.tab = def.key
+			state.tab, state.tabChosen = def.key, true
 			if def.key == "guild" then
 				ns.MailBox.RequestGuild()
 			end
@@ -1377,10 +1397,12 @@ function Panel.Show()
 		if not state.to then
 			DefaultRecipient()
 		end
-		-- The tab the recipient was picked from; with nobody picked, Favorites when it has names.
-		state.tab = state.toTab or "favs"
-		if not state.toTab and #Panel.People() == 0 then
-			state.tab = "alts"
+		-- The tab the recipient was picked from; with nobody picked, the first tab with names
+		-- (a new player with no favorites, alts or friends yet lands on Guild).
+		state.tab = state.toTab
+		if not state.tab or #Panel.People() == 0 then
+			state.tab = Panel.FirstFilledTab()
+			state.tabChosen = nil -- the player has not picked a tab yet this time
 		end
 		if not ns.RestorePoint(frame, "mailPoint") then
 			local mailbox = _G.MailFrame
@@ -1481,6 +1503,13 @@ function Panel.Setup()
 	end)
 	ns.Listen("MAIL_RUN", function()
 		Panel.RunNext() -- a Send click with routes: the next character's letters
+	end)
+	ns.Listen("MAIL_PEOPLE", function()
+		-- The guild roster or friends list came in after the window opened on an empty tab: move
+		-- to the first tab that has names, unless the player picked this one.
+		if frame and frame:IsShown() and not state.tabChosen and not state.toTab and #Panel.People() == 0 then
+			state.tab = Panel.FirstFilledTab()
+		end
 	end)
 	for _, message in ipairs({ "MAIL_OPEN", "MAIL_RUN", "MAIL_PEOPLE", "SNAPSHOT_UPDATED" }) do
 		ns.Listen(message, function()
