@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Fixed
-- Gold now counts silver and copper. A character with less than 1 gold can still mail what it has, and the Gold line takes amounts like 70s or 1g 20s (a plain number is still gold).
+- Money now counts gold, silver and copper. A character with less than 1 gold can still mail what it has. The line is now called "Gold, silver and copper", and clicking it opens three boxes, one for each coin, like the game's own mail.
 
 ### Changed
 - With BagsNasty installed, FullSend's settings sit in BagsNasty's menu under their own heading, with the power button beside it. One window for the bag addons. Without BagsNasty nothing changes.

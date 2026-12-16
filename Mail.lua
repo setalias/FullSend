@@ -445,6 +445,34 @@ function Mail.ParseMoney(text)
 	return copper
 end
 
+-- The three coin boxes (gold, silver, copper) as copper; nil when all three are empty.
+function Mail.CoinsCopper(g, s, c)
+	local function N(text)
+		return tonumber(type(text) == "string" and text:match("^%s*(%d+)%s*$") or text)
+	end
+	local gold, silver, copper = N(g), N(s), N(c)
+	if not gold and not silver and not copper then
+		return nil
+	end
+	return (gold or 0) * 10000 + (silver or 0) * 100 + (copper or 0)
+end
+
+-- Copper split for the three coin boxes, as text: zero coins stay empty, an amount of 0 shows in
+-- the gold box, nil leaves all three empty.
+function Mail.CoinsOf(copper)
+	copper = tonumber(copper)
+	if not copper then
+		return "", "", ""
+	elseif copper <= 0 then
+		return "0", "", ""
+	end
+	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, math.floor(copper) % 100
+	local function T(n)
+		return n > 0 and tostring(n) or ""
+	end
+	return T(g), T(s), T(c)
+end
+
 -- Copper as plain text to type over ("1g 20s", "70s", "5c"), zero coins left out; the game's coin
 -- letters where it has them.
 function Mail.MoneyInput(copper)

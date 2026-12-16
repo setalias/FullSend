@@ -416,6 +416,23 @@ test("mail gold: silver and copper count; a character with only 70s can mail it"
 	P.CommitTyping("25s")
 	eq(P.GoldSend(), 2500)
 	eq(P.SpareGold(), 2500)
+	-- Three boxes, gold, silver and copper, like the game's own mail money.
+	eq(M.CoinsCopper("1", "20", "5"), 12005)
+	eq(M.CoinsCopper("", "70", ""), 7000)
+	eq(M.CoinsCopper("", "", ""), nil, "all empty: no amount")
+	local g, sv, c = M.CoinsOf(7005)
+	eq(g .. "|" .. sv .. "|" .. c, "|70|5")
+	eq((M.CoinsOf(0)), "0")
+	local coins = _G.FullSendMail.coins
+	P.EditKeep("gold")
+	ok(coins:IsShown(), "money opens the three boxes")
+	eq(_G.FullSendMail.keepBox:IsShown(), false, "not the one number box")
+	eq(coins.s:GetText(), "25", "they open on the saved amount")
+	coins.s:SetText("40")
+	coins.c:SetText("3")
+	P.SendClick()
+	eq(P.GoldSend(), 4003, "typed but not entered still counts")
+	eq(coins:IsShown(), false)
 end)
 
 test("mail gold: amounts saved as whole gold become copper", function()

@@ -260,12 +260,21 @@ function Panel.CommitTyping(text)
 	if not what then
 		return false
 	end
+	if what == "gold" then
+		-- The three coin boxes (gold, silver, copper), or text such as "70s" or "1g 20s".
+		local copper
+		if text ~= nil then
+			copper = ns.Mail.ParseMoney(text)
+		elseif frame and frame.coins then
+			copper = ns.Mail.CoinsCopper(frame.coins.g:GetText(), frame.coins.s:GetText(), frame.coins.c:GetText())
+		end
+		Panel.SetGold(copper, state.keepMode)
+		return true
+	end
 	if text == nil and frame and frame.keepBox then
 		text = frame.keepBox:GetText()
 	end
-	if what == "gold" then
-		Panel.SetGold(ns.Mail.ParseMoney(text), state.keepMode) -- "70s", "1g 20s", a bare number is gold
-	else
+	do
 		Panel.SetKeep(what, tonumber(text or ""), state.keepMode)
 	end
 	return true
@@ -566,7 +575,7 @@ local goingFrame -- the "what's being sent" window, built the first time it is o
 function Panel.Going(plan)
 	local out = {}
 	if Panel.SendsGold() and Panel.SpareGold() > 0 then
-		out[#out + 1] = { gold = true, icon = "Interface\\MoneyFrame\\UI-GoldIcon", name = L["Gold"],
+		out[#out + 1] = { gold = true, icon = "Interface\\MoneyFrame\\UI-GoldIcon", name = L["Money"],
 			count = Panel.SpareGold() }
 	end
 	for _, cat in ipairs(plan and plan.categories or {}) do
@@ -1023,16 +1032,17 @@ local function RenderItems(plan)
 		row.text:ClearAllPoints()
 		row.text:SetPoint("LEFT", INDENT + 20 + ROW, 0)
 		row.text:SetPoint("RIGHT", row.aside, "LEFT", -6, 0)
-		row.text:SetText(on and (L["Gold: %s goes"]):format(Kit.Money(Panel.SpareGold())) or L["Gold"])
+		row.text:SetText(on and (L["%s goes"]):format(Kit.Money(Panel.SpareGold())) or L["Gold, silver and copper"])
 		row.text:SetAlpha(on and 1 or 0.6)
 		row.aside:ClearAllPoints()
 		row.aside:SetPoint("RIGHT", -6, 0)
 		row.aside:SetText((send and (L["send %s"]):format(ns.Mail.MoneyInput(send)))
 			or (keep and (L["keep %s"]):format(ns.Mail.MoneyInput(keep)))
-			or L["click to send spare gold"])
+			or L["click to send money"])
 		if state.keeping == "gold" then
 			keepRow = row
 			row.aside:SetText("")
+			row.text:SetText("")
 		end
 	end
 	for _, cat in ipairs(plan.categories) do
@@ -1099,15 +1109,24 @@ local function RenderItems(plan)
 		frame.items.rows[j]:Hide()
 		frame.items.rows[j].itemID, frame.items.rows[j].groupKey, frame.items.rows[j].kind = nil, nil, nil
 	end
-	local box, words = frame.keepBox, frame.words
+	local box, words, coins = frame.keepBox, frame.words, frame.coins
 	words.keep:SetShown(keepRow ~= nil)
 	words.send:SetShown(keepRow ~= nil)
+	local money = keepRow ~= nil and state.keeping == "gold"
+	if not money then
+		coins:Hide()
+	end
 	if keepRow then
-		box:SetParent(keepRow)
-		box:ClearAllPoints()
-		box:SetPoint("RIGHT", keepRow, "RIGHT", -4, 0)
+		-- An item takes one number box; money takes three, gold, silver and copper.
+		local input = money and coins or box
+		if money then
+			box:Hide()
+		end
+		input:SetParent(keepRow)
+		input:ClearAllPoints()
+		input:SetPoint("RIGHT", keepRow, "RIGHT", -4, 0)
 		-- keep, then send, then the box. The one in use is gold, the other dim.
-		local at = -50
+		local at = -((input:GetWidth() or 44) + 6)
 		for _, mode in ipairs({ "send", "keep" }) do
 			local word = words[mode]
 			local color = ((state.keepMode or "keep") == mode) and C.gold or C.dim
@@ -1118,15 +1137,17 @@ local function RenderItems(plan)
 			word:SetWidth(math.ceil(word.label:GetStringWidth() or 30) + 8)
 			at = at - (word:GetWidth() or 38)
 		end
-		if not box:IsShown() then
+		if money and not coins:IsShown() then
+			local now = state.keepMode == "send" and Panel.GoldSend() or Panel.Gold()
+			local g, sv, c = ns.Mail.CoinsOf(now)
+			coins.g:SetText(g)
+			coins.s:SetText(sv)
+			coins.c:SetText(c)
+			coins:Show()
+			coins.g:SetFocus()
+			coins.g:HighlightText()
+		elseif not money and not box:IsShown() then
 			local now = state.keepMode == "send" and Panel.Send()[state.keeping] or Panel.Keep()[state.keeping]
-			if state.keeping == "gold" then
-				now = state.keepMode == "send" and Panel.GoldSend() or Panel.Gold()
-				now = now and ns.Mail.MoneyInput(now)
-			end
-			-- Gold takes coin letters ("70s", "1g 20s"); an item's number is digits only.
-			box:SetNumeric(state.keeping ~= "gold")
-			box:SetMaxLetters(state.keeping == "gold" and 16 or 5)
 			box:SetText(now and tostring(now) or "")
 			box:Show()
 			box:SetFocus()
@@ -1238,7 +1259,11 @@ local function BuildFrame()
 		word.label:SetText(text)
 		word:SetScript("OnClick", function()
 			Panel.SwitchMode(mode)
-			keep:SetFocus()
+			if state.keeping == "gold" and frame.coins then
+				frame.coins.g:SetFocus()
+			else
+				keep:SetFocus()
+			end
 		end)
 		word:Hide()
 		words[mode] = word
@@ -1265,6 +1290,71 @@ local function BuildFrame()
 	end)
 	keep:Hide()
 	frame.keepBox = keep
+
+	-- Money: three boxes like the game's own mail money, gold, silver and copper, each with its
+	-- coin. Enter saves, so does the Send button or a click outside them; Tab steps to the next
+	-- box; Escape leaves the amount as it was.
+	local coins = CreateFrame("Frame", nil, body)
+	local order = {
+		{ key = "g", width = 40, letters = 6, icon = "Interface\\MoneyFrame\\UI-GoldIcon" },
+		{ key = "s", width = 24, letters = 2, icon = "Interface\\MoneyFrame\\UI-SilverIcon" },
+		{ key = "c", width = 24, letters = 2, icon = "Interface\\MoneyFrame\\UI-CopperIcon" },
+	}
+	local x = 0
+	local function AnyFocus()
+		for _, one in ipairs(order) do
+			if coins[one.key]:HasFocus() then
+				return true
+			end
+		end
+		return false
+	end
+	for i, one in ipairs(order) do
+		local b = CreateFrame("EditBox", nil, coins)
+		b:SetSize(one.width, ROW - 2)
+		b:SetPoint("LEFT", x, 0)
+		b:SetAutoFocus(false)
+		b:SetNumeric(true)
+		b:SetMaxLetters(one.letters)
+		b:SetFontObject("GameFontHighlightSmall")
+		b:SetJustifyH("RIGHT")
+		b:SetTextInsets(2, 3, 0, 0)
+		Kit.Tex(b, C.box):SetAllPoints()
+		Kit.Outline(b, C.accent)
+		local coin = coins:CreateTexture(nil, "ARTWORK")
+		coin:SetSize(12, 12)
+		coin:SetPoint("LEFT", b, "RIGHT", 2, 0)
+		coin:SetTexture(one.icon)
+		x = x + one.width + 16
+		b:SetScript("OnEnterPressed", function()
+			Panel.CommitTyping()
+		end)
+		b:SetScript("OnEscapePressed", Leave)
+		b:SetScript("OnTabPressed", function()
+			local nextBox = coins[order[i % #order + 1].key]
+			nextBox:SetFocus()
+			nextBox:HighlightText()
+		end)
+		-- A click outside the three boxes and the two words saves, like Enter. The check waits a
+		-- moment, so focus moving to the next box does not count.
+		b:SetScript("OnEditFocusLost", function()
+			C_Timer.After(0, function()
+				if not coins:IsShown() or AnyFocus() then
+					return
+				end
+				for _, word in pairs(words) do
+					if word:IsShown() and word:IsMouseOver() == true then
+						return
+					end
+				end
+				Panel.CommitTyping()
+			end)
+		end)
+		coins[one.key] = b
+	end
+	coins:SetSize(x - 2, ROW - 2)
+	coins:Hide()
+	frame.coins = coins
 
 	-- The search box: narrows the list in view as you type.
 	local search = CreateFrame("EditBox", nil, body)
