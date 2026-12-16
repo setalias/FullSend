@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 ### Fixed
 - Money now counts gold, silver and copper. A character with less than 1 gold can still mail what it has. The line is now called "Gold, silver and copper", and clicking it opens three boxes, one for each coin, like the game's own mail.
