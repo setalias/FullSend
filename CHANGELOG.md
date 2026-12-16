@@ -4,6 +4,7 @@
 
 ### Changed
 - The mail list window is titled "Send Mail" instead of "Mail".
+- Right-click the mail list window's header to set the text size of the lists, by its number (9 to 18).
 
 ## 1.2.2
 

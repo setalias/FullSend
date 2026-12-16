@@ -246,6 +246,32 @@ test("built into BagsNasty: a one-time note at the first Send Mail tab, with a b
 	ns.builtIn = false
 end)
 
+test("mail list: right-click the header for the text size, by its number", function()
+	local ns = Mock.Login(MailWorld())
+	local P = ns.MailPanel
+	P.Show()
+	eq(P.FontSize(), 11, "the standard size")
+	-- The menu lists point sizes, not words.
+	local labels, picks = {}, {}
+	_G.MenuUtil = { CreateContextMenu = function(owner, gen)
+		gen(owner, { CreateTitle = function() end, CreateRadio = function(_, label, _, pick)
+			labels[#labels + 1] = label
+			picks[label] = pick
+		end })
+		return {}
+	end }
+	P.HeaderMenu({})
+	_G.MenuUtil = nil
+	eq(table.concat(labels, " "), "9 10 11 12 13 14 16 18")
+	picks["14"]()
+	eq(ns.db.mailFont, 14, "saved")
+	eq(P.FontSize(), 14)
+	-- No menus on this client: each right-click takes the next size.
+	P.HeaderMenu({})
+	eq(P.FontSize(), 16)
+	P.SetFontSize(11)
+end)
+
 test("mail list: a send or keep number is for the item, shared over its separate copies", function()
 	local ns = Mock.Login(MailWorld())
 	-- The ore a second time as a group of its own, the way two bags of one kind are listed.
