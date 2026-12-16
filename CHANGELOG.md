@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Settings: the section "Kinds in the list" is now called "Categories".
+
 ## 1.2.0
 
 ### Fixed
