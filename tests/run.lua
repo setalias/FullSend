@@ -291,6 +291,8 @@ test("mail list: send a set number; selections are each character's own", functi
 	local P = ns.MailPanel
 	local me = ns.MailBox.Me().key
 	P.Show()
+	P.EditKeep(ore.itemID)
+	eq(P.state.keepMode, "send", "an item with no number yet opens on send")
 	P.SetKeep(ore.itemID, 25)
 	P.EditKeep(ore.itemID)
 	eq(P.state.keepMode, "keep", "an item with a keep number opens on keep")
