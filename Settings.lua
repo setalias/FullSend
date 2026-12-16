@@ -113,7 +113,11 @@ function Settings.Window()
 end
 
 -- Opens the window on page key (or the last page shown).
+-- With BagsNasty running, FullSend's pages sit in its menu (one window for the bag addons).
 function Settings.Open(key)
+	if Kit.OpenHosted("FullSend", key) then
+		return
+	end
 	Settings.Window():Open(key)
 end
 
@@ -124,7 +128,9 @@ end
 
 -- Opens or closes the window.
 function Settings.Toggle()
-	if Settings.IsShown() then
+	if Kit.ToggleHosted("FullSend") then
+		return
+	elseif Settings.IsShown() then
 		win:Close()
 	else
 		Settings.Open()
@@ -161,10 +167,14 @@ function Settings.Setup()
 	if Kit.IsBlocked() then
 		return
 	end
+	-- With BagsNasty running, its window lists FullSend's pages under their own heading (host,
+	-- pages), and FullSend opens that window instead of its own.
 	Kit.RegisterSuite({ key = "FullSend", title = "FullSend", icon = ns.ICON, open = function()
 		Settings.Open()
 	end, window = function()
 		return Settings.Window()
+	end, host = "BagsNasty", pages = PAGES, db = function()
+		return ns.db
 	end })
 	Settings.minimap = Kit.NewMinimapButton({
 		name = "FullSend",
