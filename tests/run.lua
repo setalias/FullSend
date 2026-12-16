@@ -437,6 +437,26 @@ test("mail routes: a routed kind or item always goes to its character; one Send 
 	eq(ns.Mail.Routes(ns.MailBox.Me())["item:2770"], nil, "off again")
 end)
 
+test("mail routes are per character; each one starts from the realm's old shared routes", function()
+	local ns = Mock.Login(MailWorld())
+	-- Saved before routes were per character: one table for the realm and faction.
+	ns.Mail.DB().routes["Testrealm-Horde"] = { HERB = "Herbie" }
+	local one = { key = "One-Testrealm", name = "One", realm = "Testrealm", faction = "Horde" }
+	local two = { key = "Two-Testrealm", name = "Two", realm = "Testrealm", faction = "Horde" }
+	eq(ns.Mail.Routes(one).HERB, "Herbie", "carried over")
+	eq(ns.Mail.Routes(two).HERB, "Herbie")
+	ns.Mail.Routes(one).HERB = nil
+	ns.Mail.Routes(one)["item:2770"] = "Smelter"
+	eq(ns.Mail.Routes(one).HERB, nil, "saved for that character")
+	eq(ns.Mail.Routes(two).HERB, "Herbie", "the other character keeps its own")
+	eq(ns.Mail.Routes(two)["item:2770"], nil)
+	eq(ns.db.mail.routes["Testrealm-Horde"].HERB, "Herbie", "the old shared copy stays as the seed")
+	eq(ns.db.mail.mine["One-Testrealm"].routes["item:2770"], "Smelter")
+	-- The name not known yet: the realm's shared table, as before.
+	local nameless = { realm = "Testrealm", faction = "Horde" }
+	eq(ns.Mail.Routes(nameless).HERB, "Herbie")
+end)
+
 test("mail gold: an alt gets what is over the kept amount, in the last letter", function()
 	local state = MailWorld()
 	state.money = 1000000 -- 100g
