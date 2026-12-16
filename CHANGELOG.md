@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The mail list window is titled "Send Mail" instead of "Mail".
+
 ## 1.2.2
 
 ### Changed
