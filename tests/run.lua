@@ -134,6 +134,16 @@ local ORE = { name = "Copper Ore", quality = 1, sellPrice = 5, classID = 7, subc
 local GREEN = { name = "Bandit Cloak", quality = 2, sellPrice = 300, classID = 4, subclassID = 1, equipLoc = "INVTYPE_CLOAK" }
 
 -- A world with a herb quest in the log, materials, gear and things that must stay home.
+-- A new recipient starts with nothing selected: selects the materials for the picked one, as
+-- older tests expect (the kinds marked on in Mail.CATEGORIES).
+local function Materials(ns)
+	local picks = ns.MailPanel.Picks()
+	for _, def in ipairs(ns.Mail.CATEGORIES) do
+		picks[def.key] = def.on == true
+	end
+	ns.MailPanel.Refresh()
+end
+
 local function MailWorld()
 	local state = QuestWorld()
 	state.questieData.quests[2001] = { name = "Flowers for Mara", questLevel = 49, objectives = { nil, nil, { { 2447 } } } }
@@ -484,6 +494,26 @@ test("mail numbers are per recipient; each starts from the old ones; 50 remember
 	eq(mine.numbers["R60-Testrealm"].keep[1], 60, "the newest kept")
 	eq(mine.numbers["R1-Testrealm"], nil, "the oldest forgotten")
 	eq(mine.sets["R1-Testrealm"], nil)
+end)
+
+test("Clear: nothing goes to the picked recipient; numbers stay for next time", function()
+	local ns = Mock.Login(MailWorld())
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.PickRecipient("Banker", "alts")
+	eq(P.CanClear(), false, "nothing selected for a new recipient: nothing to clear")
+	Materials(ns)
+	P.SetKeep(2770, 4)
+	P.SetGold(10000, "send")
+	ok(P.Plan().stacks > 0)
+	eq(P.CanClear(), true)
+	P.ClearAll()
+	eq(P.Plan().stacks, 0, "nothing goes")
+	eq(P.GoldSend(), nil, "no money goes")
+	eq(P.Keep()[2770], 4, "the keep number stays")
+	eq(P.CanClear(), false)
 end)
 
 test("mail routes are per character; each one starts from the realm's old shared routes", function()
@@ -882,7 +912,9 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	eq(P.Plan().stacks, 2, "the same on the next visit")
 	-- Another recipient has its own picks.
 	P.PickRecipient("Casual Trollin", "alts")
-	eq(Ore().state, "all", "materials are ticked for a new recipient")
+	eq(Ore().state, "none", "nothing is selected for a new recipient")
+	Materials(ns)
+	eq(Ore().state, "all")
 	P.ToggleRow(2772) -- in a ticked kind: that item is taken out
 	eq(Ore().state, "some")
 	eq(Ore().rows[2].name, "Iron Ore")
@@ -931,8 +963,10 @@ test("mail panel: bank alt picked, Send mails letters one by one and logs it", f
 	eq(enabled, false)
 	has(text, "Open a mailbox")
 	Mock.Fire("MAIL_SHOW")
+	eq(P.Plan().stacks, 0, "nothing goes to a recipient never mailed")
+	Materials(ns)
 	local plan = P.Plan()
-	eq(plan.stacks, 15, "materials are ticked for a new recipient: 14 ore, 1 split of herbs")
+	eq(plan.stacks, 15, "materials selected: 14 ore, 1 split of herbs")
 	eq(plan.letters, 2)
 	text, enabled = P.ButtonState(plan)
 	eq(text, "Send to Banker")
@@ -967,6 +1001,7 @@ test("what's being sent: lists only what goes, follows the ticks, remembers open
 	local P = ns.MailPanel
 	Mock.Fire("MAIL_SHOW")
 	P.Show()
+	Materials(ns)
 	eq(P.GoingOpen(), false, "closed until asked for")
 	local plan = P.Plan()
 	local going = P.Going(plan)
@@ -1008,6 +1043,7 @@ test("mail: a friend needs a second click; a refused letter and a closed mailbox
 	P.Show()
 	P.state.tab = "friends"
 	P.PickRecipient("Amy")
+	Materials(ns)
 	eq(ns.db.mail.last["Thrallson-Testrealm"].name, "Amy", "remembered for this character")
 	P.ToggleCategory("GREEN")
 	eq(ns.db.mail.mine[ns.MailBox.Me().key].sets["Amy-Testrealm"].GREEN, true, "ticks are saved per recipient")
@@ -1059,6 +1095,7 @@ test("mail: a client that wants a click per letter gets a Send next letter butto
 	Mock.Fire("MAIL_SHOW")
 	P.Show()
 	P.PickRecipient("Banker", "alts")
+	Materials(ns)
 	P.SendClick()
 	eq(#Mock.state.mail.sent, 1)
 	Mock.state.mail.blocked = true -- the next SendMail, from a timer, is refused
@@ -1128,6 +1165,7 @@ test("mail: the game's own confirm window is waited for; No ends the run; a late
 	P.Show()
 	P.state.tab = "friends"
 	P.PickRecipient("Amy")
+	Materials(ns)
 	P.SendClick()
 	P.SendClick()
 	eq(#Mock.state.mail.sent, 1)

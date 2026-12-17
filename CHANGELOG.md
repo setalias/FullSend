@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Someone you have never mailed from this character now starts with nothing selected, so nothing goes until you choose it.
+- New "Clear" over the list: nothing goes to the picked person (every category and item unselected, no money). Your keep and send numbers stay for next time.
+
 ## 1.3.3
 
 ### Changed
