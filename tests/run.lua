@@ -207,10 +207,10 @@ test("mail list: keep some on hand, only the excess goes", function()
 	-- The window saves it for the sending character.
 	ns.MailPanel.Show()
 	ns.MailPanel.SetKeep(ore.itemID, 25)
-	eq(ns.Mail.KeepFor(ns.MailBox.Me().key)[ore.itemID], 25)
+	eq(ns.MailPanel.Keep()[ore.itemID], 25)
 	ns.MailPanel.EditKeep(ore.itemID)
 	ns.MailPanel.SetKeep(ore.itemID, 0)
-	eq(ns.Mail.KeepFor(ns.MailBox.Me().key)[ore.itemID], nil, "0 takes the limit off")
+	eq(ns.MailPanel.Keep()[ore.itemID], nil, "0 takes the limit off")
 end)
 
 test("built into BagsNasty: a one-time note at the first Send Mail tab, with a button that turns the list off", function()
@@ -365,19 +365,19 @@ test("mail list: send a set number; selections are each character's own", functi
 	eq(P.state.keepMode, "keep", "a click on a word picks it")
 	P.SwitchMode("send")
 	P.SetKeep(ore.itemID, 5, P.state.keepMode)
-	eq(ns.Mail.SendFor(me)[ore.itemID], 5)
-	eq(ns.Mail.KeepFor(me)[ore.itemID], nil, "one number or the other")
+	eq(P.Send()[ore.itemID], 5)
+	eq(P.Keep()[ore.itemID], nil, "one number or the other")
 	P.EditKeep(ore.itemID)
 	eq(P.state.keepMode, "send", "and opens on send the next time")
 	P.SetKeep(ore.itemID, 0, "send")
-	eq(ns.Mail.SendFor(me)[ore.itemID], nil, "0 takes it off")
+	eq(P.Send()[ore.itemID], nil, "0 takes it off")
 	-- Typed but not entered: the Send click saves it first, so the number counts.
 	P.EditKeep(ore.itemID, "send")
 	eq(P.CommitTyping("7"), true)
-	eq(ns.Mail.SendFor(me)[ore.itemID], 7, "saved as Enter would")
+	eq(P.Send()[ore.itemID], 7, "saved as Enter would")
 	eq(P.state.keeping, nil)
 	eq(P.CommitTyping("9"), false, "nothing being typed: nothing changes")
-	eq(ns.Mail.SendFor(me)[ore.itemID], 7)
+	eq(P.Send()[ore.itemID], 7)
 	P.SetKeep(ore.itemID, 0, "send")
 	-- Saved before selections were per character: every character starts from a copy.
 	ns.db.mail.sets["Banker-Testrealm"] = { ORE = true }
@@ -435,6 +435,55 @@ test("mail routes: a routed kind or item always goes to its character; one Send 
 	P.state.to = "Amy"
 	P.Route(nil, 2770)
 	eq(ns.Mail.Routes(ns.MailBox.Me())["item:2770"], nil, "off again")
+end)
+
+test("mail numbers are per recipient; each starts from the old ones; 50 remembered, least used goes", function()
+	local ns = Mock.Login(MailWorld())
+	local P = ns.MailPanel
+	local me = ns.MailBox.Me().key
+	-- Saved before numbers were per recipient: one set for the character.
+	local db = ns.Mail.DB()
+	db.keep[me], db.send[me], db.gold[me] = { [2770] = 10 }, { [765] = 3 }, 50000
+	P.Show()
+	P.PickRecipient("Banker", "alts")
+	eq(P.Keep()[2770], 10, "carried over")
+	eq(P.Send()[765], 3)
+	eq(P.Gold(), 50000)
+	P.SetKeep(2770, 4)
+	P.SetGold(20000, "send")
+	P.PickRecipient("Amy", "friends")
+	eq(P.Keep()[2770], 10, "another recipient keeps its own")
+	eq(P.Gold(), 50000)
+	eq(P.GoldSend(), nil)
+	P.PickRecipient("Banker", "alts")
+	eq(P.Keep()[2770], 4, "remembered for Banker")
+	eq(P.GoldSend(), 20000)
+	eq(P.Gold(), nil)
+	eq(db.keep[me][2770], 10, "the old copy stays as the seed")
+	-- A number typed for one recipient is saved for that one when another is picked.
+	P.EditKeep(765, "send")
+	P.PickRecipient("Amy", "friends")
+	eq(P.state.keeping, nil)
+	-- At most 50 recipients; the one used longest ago is forgotten first, using one again keeps it.
+	for i = 1, 60 do
+		ns.Mail.NumbersFor("R" .. i .. "-Testrealm", me).keep[1] = i
+		if i % 10 == 0 then
+			P.PickRecipient("Banker", "alts")
+			P.Keep()
+		end
+	end
+	local mine = ns.Mail.Mine(me)
+	local count = 0
+	for key in pairs(mine.numbers) do
+		if key ~= "*" then
+			count = count + 1
+		end
+	end
+	ok(count <= ns.Mail.MAX_RECIPIENTS, "no more than 50")
+	ok(mine.numbers["Banker-Testrealm"] ~= nil, "used again: kept")
+	eq(mine.numbers["R60-Testrealm"].keep[1], 60, "the newest kept")
+	eq(mine.numbers["R1-Testrealm"], nil, "the oldest forgotten")
+	eq(mine.sets["R1-Testrealm"], nil)
 end)
 
 test("mail routes are per character; each one starts from the realm's old shared routes", function()
