@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.4
 
 ### Changed
 - Someone you have never mailed from this character now starts with nothing selected, so nothing goes until you choose it.
