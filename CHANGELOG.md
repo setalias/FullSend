@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- A letter with only gold in it now has the amount as its subject ("125g 30s 0c"), so it reads at a glance in the inbox.
+
 ## 1.3.4
 
 ### Changed
