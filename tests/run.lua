@@ -1051,6 +1051,36 @@ test("what's being sent: lists only what goes, follows the ticks, remembers open
 	eq(ns.db.mailGoing, false, "saved closed")
 end)
 
+test("mail list: the item search shows only matching items and changes nothing that goes", function()
+	local ns = Mock.Login(MailWorld())
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
+	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	Materials(ns)
+	local plan = P.Plan()
+	local before = plan.stacks
+	eq(P.Searching(), false)
+	P.state.itemSearch = "  PEACE "
+	eq(P.Searching(), true)
+	local shown = {}
+	for _, cat in ipairs(plan.categories) do
+		for _, item in ipairs(P.VisibleRows(cat) or {}) do
+			shown[#shown + 1] = item.name
+		end
+	end
+	eq(table.concat(shown, ","), "Peacebloom", "any case, spaces trimmed, other items hidden")
+	P.state.itemSearch = "nothing like it"
+	for _, cat in ipairs(plan.categories) do
+		eq(P.VisibleRows(cat), nil, "a kind with no match is left out")
+	end
+	P.Refresh()
+	eq(P.Plan().stacks, before, "searching sends the same")
+	P.Hide()
+	eq(P.state.itemSearch, nil, "closing the window empties the search")
+end)
+
 test("mail: part of a stack is set down in a free slot first, so the game cannot send the whole stack", function()
 	local state = MailWorld()
 	local POTION = { name = "Major Mana Potion", quality = 1, sellPrice = 3000, classID = 0, maxStack = 5 }
