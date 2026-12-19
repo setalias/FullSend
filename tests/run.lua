@@ -1029,6 +1029,21 @@ test("what's being sent: lists only what goes, follows the ticks, remembers open
 	eq(#P.Going(P.Plan()), #going, "and comes back when ticked again")
 	P.SetGold(0)
 	eq(P.Going(P.Plan())[1].gold, P.SpareGold() > 0 or nil, "spare gold leads the list")
+	-- A click on a line of the window takes it out.
+	P.Drop(first)
+	for _, entry in ipairs(P.Going(P.Plan())) do
+		ok(entry.itemID ~= first.itemID, "a clicked item leaves the window")
+	end
+	P.ToggleRow(first.itemID)
+	eq(#P.Going(P.Plan()), #going + 1, "a click in the list brings it back (money leads now)")
+	if P.SpareGold() > 0 then
+		local money = P.Going(P.Plan())[1]
+		ok(P.CanDrop(money), "money can be taken out")
+		P.Drop(money)
+		ok(not P.Going(P.Plan())[1].gold, "a click on the money line stops the money")
+		eq(P.Gold(), nil)
+	end
+	ok(not P.CanDrop({ itemID = 1, to = "Someone" }), "a routed line stays: its route decides")
 	P.Hide()
 	P.Show()
 	eq(P.GoingOpen(), true, "still open the next time")
