@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 ### Added
 - A search box over the items list: type part of a name to see only those items. What is selected to send does not change.
