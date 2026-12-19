@@ -372,16 +372,31 @@ local function Install(state)
 	state.mail = state.mail or {}
 	local mail = state.mail
 	mail.attached, mail.sent, mail.cursor = {}, {}, nil
+	-- The cursor: a pick-up of a filled slot takes the stack; with something onCursor, a click on an
+	-- empty slot puts it down there (a split moves only its part), on its own slot puts it back.
 	_G.C_Container.PickupContainerItem = function(bag, slot)
 		local s = Slot(bag, slot)
-		if s then
+		local onCursor = mail.cursor
+		if onCursor and not s then
+			local from = Slot(onCursor.bag, onCursor.slot)
+			if from and Bag(bag) then
+				from.count = from.count - onCursor.count
+				if from.count <= 0 then
+					state.bags[onCursor.bag].slots[onCursor.slot] = nil
+				end
+				state.bags[bag].slots[slot] = { itemID = onCursor.itemID, count = onCursor.count }
+			end
+			mail.cursor = nil
+		elseif onCursor and onCursor.bag == bag and onCursor.slot == slot then
+			mail.cursor = nil
+		elseif s then
 			mail.cursor = { bag = bag, slot = slot, count = s.count, itemID = s.itemID }
 		end
 	end
 	_G.C_Container.SplitContainerItem = function(bag, slot, count)
 		local s = Slot(bag, slot)
 		if s and count < s.count then
-			mail.cursor = { bag = bag, slot = slot, count = count, itemID = s.itemID }
+			mail.cursor = { bag = bag, slot = slot, count = count, itemID = s.itemID, split = true }
 		end
 	end
 	_G.CursorHasItem = function()
@@ -392,7 +407,13 @@ local function Install(state)
 	end
 	_G.ClickSendMailItemButton = function()
 		if mail.cursor and #mail.attached < 12 then
-			mail.attached[#mail.attached + 1] = mail.cursor
+			local onCursor = mail.cursor
+			if onCursor.split then
+				-- As the game does: a split part dropped on the letter attaches its whole stack.
+				local from = Slot(onCursor.bag, onCursor.slot)
+				onCursor = { bag = onCursor.bag, slot = onCursor.slot, itemID = onCursor.itemID, count = from and from.count or onCursor.count }
+			end
+			mail.attached[#mail.attached + 1] = onCursor
 			mail.cursor = nil
 		end
 	end

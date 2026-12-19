@@ -1051,6 +1051,51 @@ test("what's being sent: lists only what goes, follows the ticks, remembers open
 	eq(ns.db.mailGoing, false, "saved closed")
 end)
 
+test("mail: part of a stack is set down in a free slot first, so the game cannot send the whole stack", function()
+	local state = MailWorld()
+	local POTION = { name = "Major Mana Potion", quality = 1, sellPrice = 3000, classID = 0, maxStack = 5 }
+	Mock.Put(state, 1, 1, 13444, 5, POTION)
+	Mock.Put(state, 1, 2, 13444, 5, POTION)
+	Mock.Put(state, 1, 3, 13444, 1, POTION)
+	local ns = Mock.Login(state)
+	Mock.Fire("MAIL_SHOW")
+	-- Keep 10 of 11: one goes, split off a stack of 5.
+	local slots = { { bag = 1, slot = 1, count = 1, itemID = 13444, name = "Major Mana Potion", split = true } }
+	ok(ns.MailBox.Start("Banker", slots))
+	Mock.RunTimers()
+	local sent = Mock.state.mail.sent
+	eq(#sent, 1)
+	eq(sent[1].items[1], "13444x1", "one potion went, not its stack of 5")
+	local left = 0
+	for _, bag in pairs(Mock.state.bags) do
+		for _, st in pairs(bag.slots) do
+			left = left + (st.itemID == 13444 and st.count or 0)
+		end
+	end
+	eq(left, 10, "ten stayed")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(ns.MailBox.Job(), nil)
+	-- No free slot to split in: that part stays, the run says why, nothing else is held up.
+	for bag, b in pairs(Mock.state.bags) do
+		for slot = 1, b.size do
+			if not b.slots[slot] then
+				Mock.Put(Mock.state, bag, slot, 2770, 1)
+			end
+		end
+	end
+	slots = { { bag = 1, slot = 1, count = 1, itemID = 13444, name = "Major Mana Potion", split = true },
+		{ bag = 1, slot = 3, count = 1, itemID = 13444, name = "Major Mana Potion" } }
+	ok(ns.MailBox.Start("Banker", slots))
+	Mock.RunTimers()
+	eq(#sent, 2)
+	eq(table.concat(sent[2].items, ","), "13444x1", "only the whole stack of 1 went")
+	eq(Mock.state.bags[1].slots[1].count, 4, "the stack of 5 lost nothing more")
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	has(ns.MailBox.last.text, "No free bag slot")
+end)
+
 test("mail: a friend needs a second click; a refused letter and a closed mailbox stop the run", function()
 	local state = MailWorld()
 	state.friends = { { name = "Amy", level = 30, connected = true } }
