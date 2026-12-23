@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Clicking Clear over the items list no longer collapses the list: the Collapse all button covered part of it.
+
 ## 1.4.1
 
 ### Changed

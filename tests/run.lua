@@ -516,6 +516,23 @@ test("Clear: nothing goes to the picked recipient; numbers stay for next time", 
 	eq(P.CanClear(), false)
 end)
 
+test("Collapse all is only as wide as its text and Clear sits beside it, not under it", function()
+	local ns = Mock.Login(MailWorld())
+	Mock.Fire("MAIL_SHOW")
+	ns.MailPanel.Show()
+	local P = _G.FullSendMail
+	eq(P.clear.anchors[1][2], P.all, "placed from the button itself, not from its text")
+	local width
+	P.all.label.GetStringWidth = function()
+		return 59.5
+	end
+	P.all.SetWidth = function(_, w)
+		width = w
+	end
+	ns.MailPanel.Refresh()
+	eq(width, 68, "the text and a little room")
+end)
+
 test("mail routes are per character; each one starts from the realm's old shared routes", function()
 	local ns = Mock.Login(MailWorld())
 	-- Saved before routes were per character: one table for the realm and faction.
