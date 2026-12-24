@@ -496,6 +496,50 @@ test("mail numbers are per recipient; each starts from the old ones; 50 remember
 	eq(mine.sets["R1-Testrealm"], nil)
 end)
 
+test("send N on an item that was left out selects it; keep N does not", function()
+	local ns = Mock.Login(MailWorld())
+	local P = ns.MailPanel
+	P.Show()
+	P.PickRecipient("Banker", "alts")
+	local function Going()
+		local out = {}
+		for _, slot in ipairs(P.Plan().slots) do
+			out[slot.itemID] = (out[slot.itemID] or 0) + slot.count
+		end
+		return out
+	end
+	eq(next(Going()), nil, "nothing selected yet")
+	P.EditKeep(2770, "keep")
+	P.CommitTyping("4")
+	eq(next(Going()), nil, "a keep number selects nothing")
+	-- The kind is off: the item alone goes.
+	P.EditKeep(2770, "send")
+	P.CommitTyping("7")
+	eq(Going()[2770], 7, "it goes, that many")
+	for itemID in pairs(Going()) do
+		eq(itemID, 2770, "and nothing else")
+	end
+	-- The kind is on, the item marked "don't send".
+	Materials(ns)
+	P.Skips()[2770] = true
+	eq(Going()[2770], nil)
+	local others = P.Plan().stacks
+	ok(others > 0)
+	P.EditKeep(2770, "send")
+	P.CommitTyping("5")
+	eq(Going()[2770], 5)
+	ok(P.Plan().stacks > others, "what was going still goes")
+	-- The click that left the box does not take it out again, the next one does.
+	eq(P.ClickAdded(2770), true)
+	eq(P.ClickAdded(2770), false)
+	-- Already going: only the number changes. 0 takes the number off and selects nothing.
+	eq(P.SetKeep(2770, 6, "send"), false)
+	eq(Going()[2770], 6)
+	P.Skips()[2770] = true
+	P.SetKeep(2770, 0, "send")
+	eq(Going()[2770], nil)
+end)
+
 test("Clear: nothing goes to the picked recipient; numbers stay for next time", function()
 	local ns = Mock.Login(MailWorld())
 	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
