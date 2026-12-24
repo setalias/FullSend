@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.3
 
 ### Fixed
 - Setting how many of an item to send now selects it too. It stayed gray until you clicked it.
