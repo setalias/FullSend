@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1
+
+### Changed
+- Student Fodder is listed under Quest and Keep items instead of Junk once its quests are done: it heals you mid-fight.
+
 ## 1.5.0
 
 ### Changed
