@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.2
 
 ### Fixed
 - The wand, dagger and shield for Weapons of Choice are listed under Junk once the quest is done.
