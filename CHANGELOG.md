@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.3
 
 ### Fixed
 - Soulbound quest rewards are no longer mistaken for leftovers of the quest you accepted right after.
