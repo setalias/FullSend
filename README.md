@@ -10,7 +10,7 @@ Languages: English, Deutsch, Français, Español.
 *   **Sorted by kind.** Herbs, ore, cloth, gems, recipes and more.
 *   **Routes.** Herbs to one alt, cloth to another, one Send.
 *   **Keep on hand.** Keep 20 of an item, mail the rest.
-*   **Keep gold.** Send everything over an amount you set.
+*   **Send gold.** To anyone, or keep an amount and send an alt the rest.
 *   **Quest safe.** Keeps what a quest in your log still needs.
 *   **Remembers.** Your picks are saved for each recipient.
 *   **One search.** Alts, favorites, friends and guild at once.

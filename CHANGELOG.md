@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Send gold, silver and copper to anyone, not only your alts. The Gold line is first in the list. For friends and guild members the amount goes once and is not saved.
+
 ### Fixed
 - Menu rows no longer flicker under the mouse.
 
