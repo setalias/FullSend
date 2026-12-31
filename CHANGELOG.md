@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Settings: the open page's icon in the menu is as bright as its name.
+- Settings: Mail list has its list of sections in the menu again, for the jump to Categories.
+
+### Fixed
+- Settings: the tiles for the kinds of items no longer flicker under the mouse. A name that is cut off shows whole in a tooltip.
+
 ## 1.6.0
 
 ### Added

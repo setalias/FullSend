@@ -861,9 +861,9 @@ test("mail list: kinds fold and stay folded; the Mail page hides kinds", functio
 	for _, tile in ipairs(grid) do
 		ok(tile.icon.texture, "with a picture")
 	end
-	grid[1].check.scripts.OnClick(grid[1].check)
-	eq(ns.Mail.DB().hidden[ns.Mail.CATEGORIES[1].key], true, "a tile hides its kind")
-	grid[1].check.scripts.OnClick(grid[1].check)
+	grid[1].scripts.OnClick(grid[1])
+	eq(ns.Mail.DB().hidden[ns.Mail.CATEGORIES[1].key], true, "a click on a tile hides its kind")
+	grid[1].scripts.OnClick(grid[1])
 	eq(ns.Mail.DB().hidden[ns.Mail.CATEGORIES[1].key], nil, "and shows it again")
 	ns.Mail.DB().hidden.JUNK = true
 	for _, cat in ipairs(ns.MailPanel.Plan().categories) do
