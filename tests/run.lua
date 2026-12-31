@@ -453,6 +453,9 @@ test("mail numbers are per recipient; each starts from the old ones; 50 remember
 	local me = ns.MailBox.Me().key
 	-- Saved before numbers were per recipient: one set for the character.
 	local db = ns.Mail.DB()
+	for _, name in ipairs({ "Banker", "Amy" }) do -- saved money amounts are for your own alts
+		ns.db.chars[name .. "-Testrealm"] = { who = { faction = "Horde" } }
+	end
 	db.keep[me], db.send[me], db.gold[me] = { [2770] = 10 }, { [765] = 3 }, 50000
 	P.Show()
 	P.PickRecipient("Banker", "alts")
@@ -718,6 +721,51 @@ test("mail gold: silver and copper count; a character with only 70s can mail it"
 	P.SendClick()
 	eq(P.GoldSend(), 4003, "typed but not entered still counts")
 	eq(coins:IsShown(), false)
+end)
+
+test("mail gold: someone who is not your alt gets a typed amount, once", function()
+	local state = MailWorld()
+	state.money = 1000000
+	local ns = Mock.Login(state)
+	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
+	local P = ns.MailPanel
+	Mock.Fire("MAIL_SHOW")
+	P.Show()
+	P.PickRecipient("Stranger", "favs")
+	eq(P.ToAlt(), false)
+	local line = _G.FullSendMail.items.rows[1]
+	ok(line.gold and line:IsShown(), "the money line leads the list")
+	line:GetScript("OnClick")(line, "LeftButton")
+	eq(P.state.keepMode, "send")
+	eq(_G.FullSendMail.words.keep:IsShown(), false, "no keep word: the rest never goes to a stranger")
+	eq(_G.FullSendMail.words.send:IsShown(), true)
+	P.SwitchMode()
+	eq(P.state.keepMode, "send")
+	_G.FullSendMail.coins.g:SetText("5")
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 0, "the first click only asks")
+	eq(P.GoldSend(), 50000, "typed but not entered counts")
+	eq(P.Going(P.Plan())[1].count, 50000, "what's being sent shows it")
+	P.SendClick()
+	eq(#Mock.state.mail.sent, 1)
+	eq(Mock.state.mail.sent[1].money, 50000)
+	Mock.Fire("MAIL_SEND_SUCCESS")
+	Mock.RunTimers()
+	eq(P.SendsGold(), false, "it went once and is not kept for the next Send")
+	-- Never everything over a number, even when asked for.
+	P.SetGold(0)
+	eq(P.SendsGold(), false)
+	-- Someone else picked, or the window closed: the amount is gone.
+	P.SetGold(30000, "send")
+	P.PickRecipient("Banker", "alts")
+	eq(P.SendsGold(), false)
+	P.PickRecipient("Stranger", "favs")
+	eq(P.SendsGold(), false)
+	P.SetGold(30000, "send")
+	eq(P.SendsGold(), true)
+	_G.FullSendMail:Hide()
+	P.Show()
+	eq(P.SendsGold(), false)
 end)
 
 test("mail gold: amounts saved as whole gold become copper", function()

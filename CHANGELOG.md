@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Send gold, silver and copper to anyone, not only your alts. The Gold line is first in the list. For friends and guild members the amount goes once and is not saved.
+
 ### Changed
 - The settings menu has a new layout, with page icons and each section in a box.
 - The kinds of items on the Mail list page are small tiles with pictures.
