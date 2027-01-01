@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Profession tools (fishing poles, mining picks, blacksmith hammers and the like) start unticked in the mail list, so yours stay with you unless you send them.
+
 ## 1.6.1
 
 ### Changed
