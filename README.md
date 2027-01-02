@@ -6,7 +6,7 @@ Built for **WoW: Forever**.
 Languages: English, Deutsch, Français, Español.
 
 ## Features
-*   **One-click send.** Star a bank alt and it's picked every time.
+*   **One-click send.** Star your alts. The last one you used is picked.
 *   **Sorted by kind.** Herbs, ore, cloth, gems, recipes and more.
 *   **Routes.** Herbs to one alt, cloth to another, one Send.
 *   **Keep on hand.** Keep 20 of an item, mail the rest.

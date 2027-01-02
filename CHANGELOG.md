@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- You can now favorite as many alts as you like. Before, starring one alt took the star off the other. All of them show on the Favorites tab, and the one you used last is picked when you open a mailbox.
+
 ## 1.6.2
 
 ### Changed

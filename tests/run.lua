@@ -927,14 +927,14 @@ test("mail recipients: alts of this realm and faction, the bank alt first; frien
 		return table.concat(out, ",")
 	end
 	eq(Names(ns.MailBox.Alts()), "Aaron,Banker", "same realm and faction, not yourself")
-	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	ns.Mail.ToggleAlt(ns.MailBox.Me(), "Banker")
 	eq(Names(ns.MailBox.Alts()), "Banker,Aaron", "the bank alt first")
-	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Banker")
+	eq(ns.Mail.StarredAlts(ns.MailBox.Me()).Banker, true)
 	eq(Names(ns.MailBox.Friends()), "Amy,Zed", "this realm only, online first")
 	eq(Names(ns.MailBox.Guild()), "Gil", "not yourself")
 	eq(Names(ns.Mail.Filter(ns.MailBox.Friends(), " ZE ")), "Zed", "search, any case")
-	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
-	eq(ns.Mail.BankAlt(ns.MailBox.Me()), nil, "the same star again takes it off")
+	ns.Mail.ToggleAlt(ns.MailBox.Me(), "Banker")
+	eq(next(ns.Mail.StarredAlts(ns.MailBox.Me())), nil, "the same star again takes it off")
 end)
 
 test("mail on Forever (no realms, first name and surname): alts, full names, old records move", function()
@@ -981,7 +981,7 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 		return table.concat(out, ",")
 	end
 	eq(Names(ns.MailBox.Alts()), "Broke,Casual Trollin,Casual Trolln", "the starred alt first; same first names stay apart")
-	eq(ns.db.mail.bank["?-Horde"], "Broke", "a star saved under the surname-as-realm came over")
+	eq(ns.db.mail.bank["?-Horde"].Broke, true, "a star saved under the surname-as-realm came over")
 	eq(Names(ns.MailBox.Friends()), "Bn Pal,Zed Zul", "same game and side only")
 	eq(Names(ns.MailBox.Guild()), "Gil Dor", "not yourself; first and last name, as mail wants it")
 	local P = ns.MailPanel
@@ -1005,7 +1005,7 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	eq(P.ButtonState(P.Plan()), "Send to Broke Bobby")
 	-- Starring again takes the old first-name star off; once more puts it on by full name.
 	P.StarClick("Broke Bobby")
-	eq(ns.Mail.BankAlt(ns.MailBox.Me()), nil)
+	eq(next(ns.Mail.StarredAlts(ns.MailBox.Me())), nil)
 	-- With no star, the last recipient is picked, by full name even when saved by first name.
 	P.Hide()
 	P.state.to = nil
@@ -1013,7 +1013,7 @@ test("mail on Forever (no realms, first name and surname): alts, full names, old
 	P.Show()
 	eq(P.state.to, "Broke Bobby")
 	P.StarClick("Broke Bobby")
-	eq(ns.Mail.BankAlt(ns.MailBox.Me()), "Broke Bobby")
+	eq(ns.Mail.StarredAlts(ns.MailBox.Me())["Broke Bobby"], true)
 	-- Kinds are ticked, half ticked or empty; what is picked is remembered for the recipient.
 	local function Ore()
 		for _, cat in ipairs(P.Plan().categories) do
@@ -1077,7 +1077,7 @@ test("mail panel: bank alt picked, Send mails letters one by one and logs it", f
 	end
 	local ns = Mock.Login(state)
 	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
-	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	ns.Mail.ToggleAlt(ns.MailBox.Me(), "Banker")
 	local P = ns.MailPanel
 	-- Not at a mailbox: the list shows, the button says so.
 	P.Show()
@@ -1120,7 +1120,7 @@ test("what's being sent: lists only what goes, follows the ticks, remembers open
 	local state = MailWorld()
 	local ns = Mock.Login(state)
 	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
-	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	ns.Mail.ToggleAlt(ns.MailBox.Me(), "Banker")
 	local P = ns.MailPanel
 	Mock.Fire("MAIL_SHOW")
 	P.Show()
@@ -1175,7 +1175,7 @@ end)
 test("mail list: the item search shows only matching items and changes nothing that goes", function()
 	local ns = Mock.Login(MailWorld())
 	ns.db.chars["Banker-Testrealm"] = { who = { faction = "Horde" } }
-	ns.Mail.SetBankAlt(ns.MailBox.Me(), "Banker")
+	ns.Mail.ToggleAlt(ns.MailBox.Me(), "Banker")
 	local P = ns.MailPanel
 	Mock.Fire("MAIL_SHOW")
 	P.Show()
@@ -1669,9 +1669,48 @@ test("favorites tab: the starred bank alt is listed there too, first", function(
 	local list = P.People()
 	eq(#list, 1, "the bank alt is a favorite")
 	eq(list[1].name, "Banker")
-	eq(list[1].bank, true)
+	eq(list[1].starred, true)
 	P.StarClick("Banker")
 	eq(#P.People(), 0, "star off: gone again")
+end)
+
+test("favorites: several alts wear a star at once, and the one used last is picked", function()
+	local state = MailWorld()
+	state.savedDB = { version = 1, mail = { bank = { ["Testrealm-Horde"] = "Banker" } } } -- one star, as saved before
+	state.guild = { { name = "Cook-Testrealm", level = 9, online = true, classFile = "MAGE" } }
+	local ns = Mock.Login(state)
+	for _, name in ipairs({ "Banker", "Cook", "Dyer" }) do
+		ns.db.chars[name .. "-Testrealm"] = { who = { faction = "Horde", classFile = "ROGUE", level = 5 } }
+	end
+	local P = ns.MailPanel
+	local function Names(tab)
+		P.state.tab, P.state.search = tab, nil
+		local out = {}
+		for _, p in ipairs(P.People()) do
+			out[#out + 1] = p.name .. (p.starred and "*" or "")
+		end
+		return table.concat(out, ",")
+	end
+	P.Show()
+	eq(P.state.to, "Banker", "the old single star still counts")
+	P.StarClick("Dyer")
+	P.StarClick("Cook")
+	eq(Names("favs"), "Banker*,Cook*,Dyer*")
+	eq(Names("alts"), "Banker*,Cook*,Dyer*")
+	eq(Names("guild"), "Cook*", "an alt in the guild wears the same star there")
+	eq(P.state.to, "Banker", "starring does not change who gets the mail")
+	P.PickRecipient("Dyer", "favs")
+	P.Hide()
+	P.state.to = nil
+	P.Show()
+	eq(P.state.to, "Dyer", "the starred alt used last")
+	P.StarClick("Banker")
+	eq(Names("favs"), "Cook*,Dyer*", "one star off, the others stay")
+	-- An alt starred from the Guild tab by an older version: one click takes that star off too.
+	ns.Mail.ToggleFavorite(ns.MailBox.Me(), { name = "Banker" })
+	eq(Names("alts"), "Banker*,Cook*,Dyer*")
+	P.StarClick("Banker")
+	eq(Names("favs"), "Cook*,Dyer*")
 end)
 
 test("friends tab: every game account of a Battle.net friend counts, and one seen is listed offline later", function()
